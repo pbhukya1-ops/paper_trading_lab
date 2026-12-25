@@ -1,3 +1,9 @@
+# --- AUTO RISK GUARD & TELEGRAM ---
+from risk_guard import RiskGuard as _RiskGuard
+from telegram_alerts import send_telegram_alert as _tg_alert
+_RISK_GUARD = _RiskGuard(max_daily_loss=3000.0, square_off_hour=15, square_off_minute=20)
+# --- END AUTO RISK GUARD & TELEGRAM ---
+
 # --- AUTO HOLIDAY CHECK ---
 from market_holidays import is_market_open_day as _is_market_open_day
 _m_open, _m_reason = _is_market_open_day()
@@ -23,7 +29,13 @@ def _log_option_signal(api_client, candle, side):
         if not opt:
             return
         ltp = get_option_ltp(api_client, opt)
+        _can_ok, _can_reason = _RISK_GUARD.can_trade()
+        if not _can_ok:
+            print(f"[RISK BLOCK] {_can_reason}")
+            _tg_alert(f"⚠️ paper_trading_lab BLOCKED: {_can_reason}")
+            return
         print(f"[OPT] {side} -> {opt['trading_symbol']} | strike={opt['strike_price']} | lot={opt['lot_size']} | LTP={ltp}")
+        _tg_alert(f"📈 {side} {opt['trading_symbol']} | Strike={opt['strike_price']} | LTP={ltp}")
 
         os.makedirs("logs", exist_ok=True)
         log_path = os.path.join("logs", "options_signals_log.csv")

@@ -13,4 +13,5 @@ python3 track_options_algos.py || true
 POLL_MAX_CYCLES=8000 python3 run_live_poller.py
 
 # 4. Send EOD Telegram summary after session ends
+python3 calc_algos_pnl.py || true
 python3 eod_telegram_summary.py || true

@@ -159,3 +159,63 @@ def build_lorentzian_hedge(df, spot_price: float, signal: str, hedge_offset: int
             {"action": "BUY", "opt": hedge_leg},
         ],
     }
+
+
+# ---------------------------------------------------------------------------
+# 4. Nifty-ATM ±2 Straddle (ATM Straddle + 2-Strike OTM Hedge)
+# ---------------------------------------------------------------------------
+def build_atm_plus_minus_2_straddle(
+    df,
+    spot_price: float,
+    strike_step: int = 50,
+    hedge_strikes: int = 2,
+    underlying: str = "NIFTY",
+) -> dict | None:
+    """
+    Sell ATM CE + Sell ATM PE, Buy OTM CE (+2 strikes) + Buy OTM PE (-2 strikes).
+    For NIFTY (step=50, hedge_strikes=2), hedge offset = 100 pts.
+    """
+    offset = strike_step * hedge_strikes
+    return build_iron_butterfly(df, spot_price=spot_price, wing_width=offset, underlying=underlying) | {
+        "strategy": f"ATM_PLUS_MINUS_{hedge_strikes}_STRADDLE"
+    }
+
+
+# ---------------------------------------------------------------------------
+# 5. Rolling Straddle (Dynamic Theta-Decay Adjustment)
+# ---------------------------------------------------------------------------
+class RollingStraddle:
+    """
+    Enters an ATM Short Straddle (Sell CE + Sell PE).
+    Whenever spot moves >= roll_pts away from current anchor strike,
+    signals a ROLL (exit old legs, enter new ATM straddle).
+    """
+    name = "rolling_straddle"
+
+    def __init__(self, roll_pts: float = 100.0):
+        self.roll_pts = roll_pts
+        self.anchor_spot: float | None = None
+        self.active_legs: dict | None = None
+
+    def evaluate(self, df, spot_price: float, underlying: str = "NIFTY") -> dict | None:
+        spot = float(spot_price)
+        if self.anchor_spot is None or abs(spot - self.anchor_spot) >= self.roll_pts:
+            ce = find_atm_option(df, spot_price=spot, option_type="CE", underlying=underlying)
+            pe = find_atm_option(df, spot_price=spot, option_type="PE", underlying=underlying)
+            if not all([ce, pe]):
+                return None
+
+            action_type = "OPEN" if self.anchor_spot is None else "ROLL"
+            old_legs = self.active_legs
+            self.anchor_spot = spot
+            self.active_legs = {
+                "strategy": f"ROLLING_STRADDLE_{action_type}",
+                "anchor_spot": spot,
+                "exit_previous": old_legs["legs"] if old_legs else [],
+                "legs": [
+                    {"action": "SELL", "opt": ce},
+                    {"action": "SELL", "opt": pe},
+                ],
+            }
+            return self.active_legs
+        return None

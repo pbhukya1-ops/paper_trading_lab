@@ -219,3 +219,105 @@ class RollingStraddle:
             }
             return self.active_legs
         return None
+
+
+
+def _pick_option(df, strike: int, option_type: str, underlying: str = "NIFTY"):
+    """Selects the nearest-expiry option row matching underlying, strike, and CE/PE."""
+    sub = df.copy()
+    if "underlying_symbol" in sub.columns:
+        sub = sub[sub["underlying_symbol"].astype(str).str.upper() == underlying.upper()]
+    elif "trading_symbol" in sub.columns:
+        sub = sub[sub["trading_symbol"].astype(str).str.upper().str.startswith(underlying.upper())]
+
+    if "instrument_type" in sub.columns:
+        sub = sub[sub["instrument_type"].astype(str).str.upper() == option_type.upper()]
+    elif "trading_symbol" in sub.columns:
+        sub = sub[sub["trading_symbol"].astype(str).str.upper().str.endswith(option_type.upper())]
+
+    if "strike_price" in sub.columns:
+        sub = sub[sub["strike_price"].astype(float) == float(strike)]
+
+    if sub.empty:
+        return None
+    if "expiry_date" in sub.columns:
+        sub = sub.sort_values("expiry_date")
+    return sub.iloc[0].to_dict()
+
+# --- NEW QUANT ALGOS (₹30K–₹50K Range) ---
+
+def vwap_9ema_option_buying(
+    instruments_df,
+    spot_price: float,
+    vwap: float,
+    ema9: float,
+):
+    """
+    VWAP + 9 EMA Trend-Based Option Buying (NIFTY ATM CE/PE).
+    - Bullish: Spot > VWAP and Spot > 9 EMA -> BUY ATM CE
+    - Bearish: Spot < VWAP and Spot < 9 EMA -> BUY ATM PE
+    """
+    atm = int(round(spot_price / 50.0) * 50)
+    if spot_price > vwap and spot_price > ema9:
+        side = "CE"
+    elif spot_price < vwap and spot_price < ema9:
+        side = "PE"
+    else:
+        return None
+
+    opt = _pick_option(instruments_df, atm, side)
+    if not opt:
+        return None
+    return {
+        "strategy": "VWAP_9EMA_OPTION_BUY",
+        "legs": [{"action": "BUY", "opt": opt}],
+        "meta": {"spot": spot_price, "vwap": vwap, "ema9": ema9, "atm": atm},
+    }
+
+
+def rsi_oversold_put_sell(
+    instruments_df,
+    spot_price: float,
+    rsi14: float,
+    threshold: float = 30.0,
+):
+    """
+    RSI Oversold Put Sell (NIFTY 15-min RSI <= 30).
+    Sells ATM PE when oversold condition is met.
+    """
+    if rsi14 > threshold:
+        return None
+    atm = int(round(spot_price / 50.0) * 50)
+    opt = _pick_option(instruments_df, atm, "PE")
+    if not opt:
+        return None
+    return {
+        "strategy": "RSI_OVERSOLD_PUT_SELL",
+        "legs": [{"action": "SELL", "opt": opt}],
+        "meta": {"spot": spot_price, "rsi14": rsi14, "threshold": threshold, "atm": atm},
+    }
+
+
+def nifty_momentum_buy_options(
+    instruments_df,
+    spot_price: float,
+    prev_close: float,
+    momentum_pts: float = 25.0,
+):
+    """
+    Nifty Momentum Buy Options (ATM CE/PE).
+    Buys ATM CE on upside momentum (+momentum_pts), or ATM PE on downside (-momentum_pts).
+    """
+    diff = spot_price - prev_close
+    if abs(diff) < momentum_pts:
+        return None
+    atm = int(round(spot_price / 50.0) * 50)
+    side = "CE" if diff > 0 else "PE"
+    opt = _pick_option(instruments_df, atm, side)
+    if not opt:
+        return None
+    return {
+        "strategy": "NIFTY_MOMENTUM_BUY_OPTIONS",
+        "legs": [{"action": "BUY", "opt": opt}],
+        "meta": {"spot": spot_price, "prev_close": prev_close, "diff": round(diff, 2), "atm": atm},
+    }

@@ -56,3 +56,34 @@ if __name__ == "__main__":
     print(f"After Trade 1 | net={net1} | total={rg.realized_pnl} | status={rg.can_trade()}")
     net2 = rg.record_trade_pnl(gross_pnl=-1600.0, buy_value=10000, sell_value=8400)
     print(f"After Trade 2 | net={net2} | total={rg.realized_pnl} | status={rg.can_trade()}")
+
+import json
+import math
+import os
+
+MACRO_STATE_PATH = "logs/macro_state.json"
+
+def get_macro_state() -> dict:
+    """logs/macro_state.json nundi macro risk state ni load chestundi."""
+    default = {"regime": "NORMAL", "size_multiplier": 1.0, "risk_score": 0, "flags": []}
+    if not os.path.exists(MACRO_STATE_PATH):
+        return default
+    try:
+        with open(MACRO_STATE_PATH, "r") as f:
+            data = json.load(f)
+            return {
+                "regime": data.get("regime", "NORMAL"),
+                "size_multiplier": float(data.get("size_multiplier", 1.0)),
+                "risk_score": int(data.get("risk_score", 0)),
+                "flags": data.get("flags", []),
+            }
+    except Exception:
+        return default
+
+def apply_macro_sizing(base_lots: int, min_lots: int = 1) -> tuple[int, dict]:
+    """Base lots ki macro size_multiplier apply chestundi."""
+    macro = get_macro_state()
+    mult = macro["size_multiplier"]
+    adjusted = math.floor(base_lots * mult)
+    final_lots = max(min_lots, adjusted) if base_lots > 0 else 0
+    return final_lots, macro

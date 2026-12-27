@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+python3 macro_sentinel.py
 set -e
 cd ~/paper_trading_lab
 

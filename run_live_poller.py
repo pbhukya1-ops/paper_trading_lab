@@ -1,3 +1,4 @@
+from strategies.mtf_filter import get_15m_trend
 from strategies.supertrend_adx import check_supertrend_adx
 from strategies.cpr_breakout import check_cpr_breakout
 from strategies.iron_condor import check_iron_condor
@@ -251,59 +252,60 @@ try:
                         _sig = active_strategy.evaluate(_history[-120:])
                         print(f"[SIG] {active_strategy.name}: {_sig.action} ({_sig.reason})")
                         try:
+                            _mtf_15m = get_15m_trend(df)
                             _rsi_sig = check_rsi_mean_reversion(df)
                             if _rsi_sig.action != "HOLD":
                                 print(f"[RSI_MR] {_rsi_sig.action} | RSI={_rsi_sig.rsi} | {_rsi_sig.reason}")
-                                _tg_alert(f"📊 RSI Mean Reversion (PAPER)\nAction: {_rsi_sig.action}\nRSI: {_rsi_sig.rsi}\nReason: {_rsi_sig.reason}")
+                                _tg_alert(f"📊 RSI Mean Reversion (PAPER)\nAction: {_rsi_sig.action}\nRSI: {_rsi_sig.rsi}\nReason: {_rsi_sig.reason}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _orb_sig = check_orb_breakout(df)
                             if _orb_sig.action != "HOLD":
                                 print(f"[ORB] {_orb_sig.action} | {_orb_sig.reason}")
-                                _tg_alert(f"🚀 ORB 15m (PAPER)\nAction: {_orb_sig.action}\nRange: {_orb_sig.range_low}-{_orb_sig.range_high}\nClose: {_orb_sig.close}")
+                                _tg_alert(f"🚀 ORB 15m (PAPER)\nAction: {_orb_sig.action}\nRange: {_orb_sig.range_low}-{_orb_sig.range_high}\nClose: {_orb_sig.close}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _vw_sig = check_vwap_ema9(df)
                             if _vw_sig.action != "HOLD":
                                 print(f"[VWAP_EMA9] {_vw_sig.action} | {_vw_sig.reason}")
-                                _tg_alert(f"📈 VWAP+9EMA (PAPER)\nAction: {_vw_sig.action}\nClose: {_vw_sig.close} | VWAP: {_vw_sig.vwap} | EMA9: {_vw_sig.ema9}")
+                                _tg_alert(f"📈 VWAP+9EMA (PAPER)\nAction: {_vw_sig.action}\nClose: {_vw_sig.close} | VWAP: {_vw_sig.vwap} | EMA9: {_vw_sig.ema9}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _ds_sig = check_debit_spread(df)
                             if _ds_sig.action != "HOLD":
                                 print(f"[DEBIT_SPREAD] {_ds_sig.action} | ATM={_ds_sig.atm_strike}")
-                                _tg_alert(f"🎯 Debit Spread (PAPER)\nAction: {_ds_sig.action}\nATM: {_ds_sig.atm_strike}\nLegs: {_ds_sig.legs}")
+                                _tg_alert(f"🎯 Debit Spread (PAPER)\nAction: {_ds_sig.action}\nATM: {_ds_sig.atm_strike}\nLegs: {_ds_sig.legs}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _st_sig = check_supertrend_adx(df)
                             if _st_sig.action != "HOLD":
                                 print(f"[ST_ADX] {_st_sig.action} | ADX={_st_sig.adx} | {_st_sig.reason}")
-                                _tg_alert(f"🔥 Supertrend+ADX (PAPER)\nAction: {_st_sig.action}\nADX: {_st_sig.adx} | Close: {_st_sig.close}\nReason: {_st_sig.reason}")
+                                _tg_alert(f"🔥 Supertrend+ADX (PAPER)\nAction: {_st_sig.action}\nADX: {_st_sig.adx} | Close: {_st_sig.close}\nReason: {_st_sig.reason}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _cpr_sig = check_cpr_breakout(df)
                             if _cpr_sig.action != "HOLD":
                                 print(f"[CPR] {_cpr_sig.action} | Type={_cpr_sig.cpr_type} | {_cpr_sig.reason}")
-                                _tg_alert(f"📌 CPR Breakout (PAPER)\nAction: {_cpr_sig.action}\nType: {_cpr_sig.cpr_type} | TC: {_cpr_sig.tc} | BC: {_cpr_sig.bc}")
+                                _tg_alert(f"📌 CPR Breakout (PAPER)\nAction: {_cpr_sig.action}\nType: {_cpr_sig.cpr_type} | TC: {_cpr_sig.tc} | BC: {_cpr_sig.bc}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _ic_sig = check_iron_condor(df)
                             if _ic_sig.action != "HOLD":
                                 print(f"[IRON_CONDOR] {_ic_sig.action} | ATM={_ic_sig.atm_strike}")
-                                _tg_alert(f"🦅 Iron Condor (PAPER)\nATM: {_ic_sig.atm_strike}\nLegs: {_ic_sig.legs}")
+                                _tg_alert(f"🦅 Iron Condor (PAPER)\nATM: {_ic_sig.atm_strike}\nLegs: {_ic_sig.legs}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _pdh_sig = check_pdh_pdl_breakout(df)
                             if _pdh_sig.action != "HOLD":
                                 print(f"[PDH_PDL] {_pdh_sig.action} | {_pdh_sig.reason}")
-                                _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}")
+                                _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                     _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None
@@ -348,56 +350,56 @@ try:
                     _rsi_sig = check_rsi_mean_reversion(df)
                     if _rsi_sig.action != "HOLD":
                         print(f"[RSI_MR] {_rsi_sig.action} | RSI={_rsi_sig.rsi} | {_rsi_sig.reason}")
-                        _tg_alert(f"📊 RSI Mean Reversion (PAPER)\nAction: {_rsi_sig.action}\nRSI: {_rsi_sig.rsi}\nReason: {_rsi_sig.reason}")
+                        _tg_alert(f"📊 RSI Mean Reversion (PAPER)\nAction: {_rsi_sig.action}\nRSI: {_rsi_sig.rsi}\nReason: {_rsi_sig.reason}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _orb_sig = check_orb_breakout(df)
                     if _orb_sig.action != "HOLD":
                         print(f"[ORB] {_orb_sig.action} | {_orb_sig.reason}")
-                        _tg_alert(f"🚀 ORB 15m (PAPER)\nAction: {_orb_sig.action}\nRange: {_orb_sig.range_low}-{_orb_sig.range_high}\nClose: {_orb_sig.close}")
+                        _tg_alert(f"🚀 ORB 15m (PAPER)\nAction: {_orb_sig.action}\nRange: {_orb_sig.range_low}-{_orb_sig.range_high}\nClose: {_orb_sig.close}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _vw_sig = check_vwap_ema9(df)
                     if _vw_sig.action != "HOLD":
                         print(f"[VWAP_EMA9] {_vw_sig.action} | {_vw_sig.reason}")
-                        _tg_alert(f"📈 VWAP+9EMA (PAPER)\nAction: {_vw_sig.action}\nClose: {_vw_sig.close} | VWAP: {_vw_sig.vwap} | EMA9: {_vw_sig.ema9}")
+                        _tg_alert(f"📈 VWAP+9EMA (PAPER)\nAction: {_vw_sig.action}\nClose: {_vw_sig.close} | VWAP: {_vw_sig.vwap} | EMA9: {_vw_sig.ema9}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _ds_sig = check_debit_spread(df)
                     if _ds_sig.action != "HOLD":
                         print(f"[DEBIT_SPREAD] {_ds_sig.action} | ATM={_ds_sig.atm_strike}")
-                        _tg_alert(f"🎯 Debit Spread (PAPER)\nAction: {_ds_sig.action}\nATM: {_ds_sig.atm_strike}\nLegs: {_ds_sig.legs}")
+                        _tg_alert(f"🎯 Debit Spread (PAPER)\nAction: {_ds_sig.action}\nATM: {_ds_sig.atm_strike}\nLegs: {_ds_sig.legs}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _st_sig = check_supertrend_adx(df)
                     if _st_sig.action != "HOLD":
                         print(f"[ST_ADX] {_st_sig.action} | ADX={_st_sig.adx} | {_st_sig.reason}")
-                        _tg_alert(f"🔥 Supertrend+ADX (PAPER)\nAction: {_st_sig.action}\nADX: {_st_sig.adx} | Close: {_st_sig.close}\nReason: {_st_sig.reason}")
+                        _tg_alert(f"🔥 Supertrend+ADX (PAPER)\nAction: {_st_sig.action}\nADX: {_st_sig.adx} | Close: {_st_sig.close}\nReason: {_st_sig.reason}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _cpr_sig = check_cpr_breakout(df)
                     if _cpr_sig.action != "HOLD":
                         print(f"[CPR] {_cpr_sig.action} | Type={_cpr_sig.cpr_type} | {_cpr_sig.reason}")
-                        _tg_alert(f"📌 CPR Breakout (PAPER)\nAction: {_cpr_sig.action}\nType: {_cpr_sig.cpr_type} | TC: {_cpr_sig.tc} | BC: {_cpr_sig.bc}")
+                        _tg_alert(f"📌 CPR Breakout (PAPER)\nAction: {_cpr_sig.action}\nType: {_cpr_sig.cpr_type} | TC: {_cpr_sig.tc} | BC: {_cpr_sig.bc}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _ic_sig = check_iron_condor(df)
                     if _ic_sig.action != "HOLD":
                         print(f"[IRON_CONDOR] {_ic_sig.action} | ATM={_ic_sig.atm_strike}")
-                        _tg_alert(f"🦅 Iron Condor (PAPER)\nATM: {_ic_sig.atm_strike}\nLegs: {_ic_sig.legs}")
+                        _tg_alert(f"🦅 Iron Condor (PAPER)\nATM: {_ic_sig.atm_strike}\nLegs: {_ic_sig.legs}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _pdh_sig = check_pdh_pdl_breakout(df)
                     if _pdh_sig.action != "HOLD":
                         print(f"[PDH_PDL] {_pdh_sig.action} | {_pdh_sig.reason}")
-                        _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}")
+                        _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
             _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None

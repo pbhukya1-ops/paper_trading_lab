@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-python3 macro_sentinel.py
 set -e
 cd ~/paper_trading_lab
 
@@ -9,10 +8,16 @@ command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
 # 2. Load secrets (.env)
 set -a && source .env && set +a
 
-# 3. Log options algos snapshot & run live poller
+# 3. Run Macro Sentinel
+python3 macro_sentinel.py || true
+
+# 4. Ensure Groww token is valid/refreshed before options snapshot
+python3 -c "from run_live_poller import init_groww; init_groww()" || true
+
+# 5. Log options algos snapshot & run live poller
 python3 track_options_algos.py || true
 POLL_MAX_CYCLES=8000 python3 run_live_poller.py
 
-# 4. Send EOD Telegram summary after session ends
+# 6. Send EOD Telegram summary after session ends
 python3 calc_algos_pnl.py || true
 python3 eod_telegram_summary.py || true

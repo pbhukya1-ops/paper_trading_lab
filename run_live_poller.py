@@ -1,3 +1,4 @@
+from strategies.rsi_mean_reversion import check_rsi_mean_reversion
 # --- AUTO RISK GUARD & TELEGRAM ---
 from risk_guard import RiskGuard as _RiskGuard
 from telegram_alerts import send_telegram_alert as _tg_alert
@@ -242,6 +243,13 @@ try:
                     if len(_history) >= 6:
                         _sig = active_strategy.evaluate(_history[-120:])
                         print(f"[SIG] {active_strategy.name}: {_sig.action} ({_sig.reason})")
+                        try:
+                            _rsi_sig = check_rsi_mean_reversion(df)
+                            if _rsi_sig.action != "HOLD":
+                                print(f"[RSI_MR] {_rsi_sig.action} | RSI={_rsi_sig.rsi} | {_rsi_sig.reason}")
+                                _tg_alert(f"📊 RSI Mean Reversion (PAPER)\nAction: {_rsi_sig.action}\nRSI: {_rsi_sig.rsi}\nReason: {_rsi_sig.reason}")
+                        except Exception:
+                            pass
                     _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None
                     _sig_side = _raw_action.strip().upper() if isinstance(_raw_action, str) and _raw_action.strip().upper() in ("BUY", "SELL") else None
                     if _sig_side is None:
@@ -280,6 +288,13 @@ try:
             if len(_history) >= 6:
                 _sig = active_strategy.evaluate(_history[-120:])
                 print(f"[SIG] {active_strategy.name}: {_sig.action} ({_sig.reason})")
+                try:
+                    _rsi_sig = check_rsi_mean_reversion(df)
+                    if _rsi_sig.action != "HOLD":
+                        print(f"[RSI_MR] {_rsi_sig.action} | RSI={_rsi_sig.rsi} | {_rsi_sig.reason}")
+                        _tg_alert(f"📊 RSI Mean Reversion (PAPER)\nAction: {_rsi_sig.action}\nRSI: {_rsi_sig.rsi}\nReason: {_rsi_sig.reason}")
+                except Exception:
+                    pass
             _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None
             _sig_side = _raw_action.strip().upper() if isinstance(_raw_action, str) and _raw_action.strip().upper() in ("BUY", "SELL") else None
             if _sig_side is None:

@@ -241,7 +241,12 @@ def _pick_option(df, strike: int, option_type: str, underlying: str = "NIFTY"):
     if sub.empty:
         return None
     if "expiry_date" in sub.columns:
+        from datetime import date
+        today_str = date.today().isoformat()
         sub = sub.sort_values("expiry_date")
+        future_sub = sub[sub["expiry_date"].astype(str).str[:10] > today_str]
+        if not future_sub.empty:
+            sub = future_sub
     return sub.iloc[0].to_dict()
 
 # --- NEW QUANT ALGOS (₹30K–₹50K Range) ---

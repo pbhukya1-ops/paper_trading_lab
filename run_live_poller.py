@@ -1,3 +1,6 @@
+from strategies.protective_put import check_protective_put
+from strategies.ratio_backspread import check_ratio_backspread
+from strategies.calendar_spread import check_calendar_spread
 from strategies.mtf_filter import get_15m_trend
 from strategies.supertrend_adx import check_supertrend_adx
 from strategies.cpr_breakout import check_cpr_breakout
@@ -308,6 +311,27 @@ try:
                                 _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
+                        try:
+                            _pp_sig = check_protective_put(df)
+                            if _pp_sig.action != "HOLD":
+                                print(f"[PROTECTIVE_PUT] {_pp_sig.action} | Hedge={_pp_sig.hedge_strike}")
+                                _tg_alert(f"🛡️ Protective Put (PAPER)\nATM: {_pp_sig.atm_strike} | Hedge PE: {_pp_sig.hedge_strike}\n15m Trend: {_mtf_15m}")
+                        except Exception:
+                            pass
+                        try:
+                            _rb_sig = check_ratio_backspread(df)
+                            if _rb_sig.action != "HOLD":
+                                print(f"[RATIO_BS] {_rb_sig.action} | ATM={_rb_sig.atm_strike}")
+                                _tg_alert(f"⚡ Ratio Backspread (PAPER)\nAction: {_rb_sig.action}\nATM: {_rb_sig.atm_strike}\n15m Trend: {_mtf_15m}")
+                        except Exception:
+                            pass
+                        try:
+                            _cs_sig = check_calendar_spread(df)
+                            if _cs_sig.action != "HOLD":
+                                print(f"[CALENDAR] {_cs_sig.action} | ATM={_cs_sig.atm_strike}")
+                                _tg_alert(f"📅 Calendar Spread (PAPER)\nAction: {_cs_sig.action}\nATM: {_cs_sig.atm_strike}\n15m Trend: {_mtf_15m}")
+                        except Exception:
+                            pass
                     _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None
                     _sig_side = _raw_action.strip().upper() if isinstance(_raw_action, str) and _raw_action.strip().upper() in ("BUY", "SELL") else None
                     if _sig_side is None:
@@ -400,6 +424,27 @@ try:
                     if _pdh_sig.action != "HOLD":
                         print(f"[PDH_PDL] {_pdh_sig.action} | {_pdh_sig.reason}")
                         _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}\n15m Trend: {_mtf_15m}")
+                except Exception:
+                    pass
+                try:
+                    _pp_sig = check_protective_put(df)
+                    if _pp_sig.action != "HOLD":
+                        print(f"[PROTECTIVE_PUT] {_pp_sig.action} | Hedge={_pp_sig.hedge_strike}")
+                        _tg_alert(f"🛡️ Protective Put (PAPER)\nATM: {_pp_sig.atm_strike} | Hedge PE: {_pp_sig.hedge_strike}\n15m Trend: {_mtf_15m}")
+                except Exception:
+                    pass
+                try:
+                    _rb_sig = check_ratio_backspread(df)
+                    if _rb_sig.action != "HOLD":
+                        print(f"[RATIO_BS] {_rb_sig.action} | ATM={_rb_sig.atm_strike}")
+                        _tg_alert(f"⚡ Ratio Backspread (PAPER)\nAction: {_rb_sig.action}\nATM: {_rb_sig.atm_strike}\n15m Trend: {_mtf_15m}")
+                except Exception:
+                    pass
+                try:
+                    _cs_sig = check_calendar_spread(df)
+                    if _cs_sig.action != "HOLD":
+                        print(f"[CALENDAR] {_cs_sig.action} | ATM={_cs_sig.atm_strike}")
+                        _tg_alert(f"📅 Calendar Spread (PAPER)\nAction: {_cs_sig.action}\nATM: {_cs_sig.atm_strike}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
             _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None

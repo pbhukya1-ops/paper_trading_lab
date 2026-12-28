@@ -12,7 +12,6 @@ set -a && source .env && set +a
 python3 macro_sentinel.py || true
 
 # 4. Ensure Groww token is valid/refreshed before options snapshot
-python3 -c "from run_live_poller import init_groww; init_groww()" || true
 
 # 5. Log options algos snapshot & run live poller
 python3 track_options_algos.py || true

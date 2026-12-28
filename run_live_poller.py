@@ -1,3 +1,7 @@
+from strategies.supertrend_adx import check_supertrend_adx
+from strategies.cpr_breakout import check_cpr_breakout
+from strategies.iron_condor import check_iron_condor
+from strategies.pdh_pdl_breakout import check_pdh_pdl_breakout
 from strategies.orb_breakout import check_orb_breakout
 from strategies.vwap_ema9 import check_vwap_ema9
 from strategies.debit_spreads import check_debit_spread
@@ -274,6 +278,34 @@ try:
                                 _tg_alert(f"🎯 Debit Spread (PAPER)\nAction: {_ds_sig.action}\nATM: {_ds_sig.atm_strike}\nLegs: {_ds_sig.legs}")
                         except Exception:
                             pass
+                        try:
+                            _st_sig = check_supertrend_adx(df)
+                            if _st_sig.action != "HOLD":
+                                print(f"[ST_ADX] {_st_sig.action} | ADX={_st_sig.adx} | {_st_sig.reason}")
+                                _tg_alert(f"🔥 Supertrend+ADX (PAPER)\nAction: {_st_sig.action}\nADX: {_st_sig.adx} | Close: {_st_sig.close}\nReason: {_st_sig.reason}")
+                        except Exception:
+                            pass
+                        try:
+                            _cpr_sig = check_cpr_breakout(df)
+                            if _cpr_sig.action != "HOLD":
+                                print(f"[CPR] {_cpr_sig.action} | Type={_cpr_sig.cpr_type} | {_cpr_sig.reason}")
+                                _tg_alert(f"📌 CPR Breakout (PAPER)\nAction: {_cpr_sig.action}\nType: {_cpr_sig.cpr_type} | TC: {_cpr_sig.tc} | BC: {_cpr_sig.bc}")
+                        except Exception:
+                            pass
+                        try:
+                            _ic_sig = check_iron_condor(df)
+                            if _ic_sig.action != "HOLD":
+                                print(f"[IRON_CONDOR] {_ic_sig.action} | ATM={_ic_sig.atm_strike}")
+                                _tg_alert(f"🦅 Iron Condor (PAPER)\nATM: {_ic_sig.atm_strike}\nLegs: {_ic_sig.legs}")
+                        except Exception:
+                            pass
+                        try:
+                            _pdh_sig = check_pdh_pdl_breakout(df)
+                            if _pdh_sig.action != "HOLD":
+                                print(f"[PDH_PDL] {_pdh_sig.action} | {_pdh_sig.reason}")
+                                _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}")
+                        except Exception:
+                            pass
                     _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None
                     _sig_side = _raw_action.strip().upper() if isinstance(_raw_action, str) and _raw_action.strip().upper() in ("BUY", "SELL") else None
                     if _sig_side is None:
@@ -338,6 +370,34 @@ try:
                     if _ds_sig.action != "HOLD":
                         print(f"[DEBIT_SPREAD] {_ds_sig.action} | ATM={_ds_sig.atm_strike}")
                         _tg_alert(f"🎯 Debit Spread (PAPER)\nAction: {_ds_sig.action}\nATM: {_ds_sig.atm_strike}\nLegs: {_ds_sig.legs}")
+                except Exception:
+                    pass
+                try:
+                    _st_sig = check_supertrend_adx(df)
+                    if _st_sig.action != "HOLD":
+                        print(f"[ST_ADX] {_st_sig.action} | ADX={_st_sig.adx} | {_st_sig.reason}")
+                        _tg_alert(f"🔥 Supertrend+ADX (PAPER)\nAction: {_st_sig.action}\nADX: {_st_sig.adx} | Close: {_st_sig.close}\nReason: {_st_sig.reason}")
+                except Exception:
+                    pass
+                try:
+                    _cpr_sig = check_cpr_breakout(df)
+                    if _cpr_sig.action != "HOLD":
+                        print(f"[CPR] {_cpr_sig.action} | Type={_cpr_sig.cpr_type} | {_cpr_sig.reason}")
+                        _tg_alert(f"📌 CPR Breakout (PAPER)\nAction: {_cpr_sig.action}\nType: {_cpr_sig.cpr_type} | TC: {_cpr_sig.tc} | BC: {_cpr_sig.bc}")
+                except Exception:
+                    pass
+                try:
+                    _ic_sig = check_iron_condor(df)
+                    if _ic_sig.action != "HOLD":
+                        print(f"[IRON_CONDOR] {_ic_sig.action} | ATM={_ic_sig.atm_strike}")
+                        _tg_alert(f"🦅 Iron Condor (PAPER)\nATM: {_ic_sig.atm_strike}\nLegs: {_ic_sig.legs}")
+                except Exception:
+                    pass
+                try:
+                    _pdh_sig = check_pdh_pdl_breakout(df)
+                    if _pdh_sig.action != "HOLD":
+                        print(f"[PDH_PDL] {_pdh_sig.action} | {_pdh_sig.reason}")
+                        _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}")
                 except Exception:
                     pass
             _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None

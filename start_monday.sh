@@ -12,6 +12,8 @@ set -a && source .env && set +a
 python3 macro_sentinel.py || true
 
 # 4. Ensure Groww token is valid/refreshed before options snapshot
+python3 -c 'import os; from pathlib import Path; from run_live_poller import resolve_groww_token; p = Path(".env"); resolve_groww_token(env=os.environ, env_path=p, force_refresh=True); print("[AUTH] Pre-snapshot token refreshed!")' || true
+set -a && source .env && set +a
 
 # 5. Log options algos snapshot & run live poller
 python3 track_options_algos.py || true

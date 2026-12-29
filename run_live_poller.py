@@ -226,6 +226,12 @@ if not recent:
 engine = PaperEngine()
 _base_lot_size = lot_size
 lot_size, _macro_info = _apply_macro_sizing(_base_lot_size, min_lots=1)
+_OPTION_TRACK = os.getenv("OPTION_TRACK", "1") == "1"
+if _OPTION_TRACK:
+    from option_pnl_tracker import OptionPnLTracker, OptionTrackerLogger
+    _opt_tracker = OptionPnLTracker()
+    logger = OptionTrackerLogger(inner=logger, tracker=_opt_tracker, api_getter=lambda: api)
+    print(f"[OPT-TRACK] enabled=1 lots={_opt_tracker.lots} slip={_opt_tracker.cost_model.config.slippage_points} csv={_opt_tracker.csv_path}")
 bridge = TunedPaperBridge(
     engine=engine,
     lot_size=lot_size,

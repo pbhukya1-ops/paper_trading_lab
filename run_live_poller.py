@@ -161,7 +161,7 @@ target_offset = float(os.getenv("TARGET_OFFSET", "25.0"))
 max_trades_per_day = int(os.getenv("MAX_TRADES_PER_DAY", "3"))
 max_daily_loss = float(os.getenv("MAX_DAILY_LOSS", "3000.0"))
 entry_start = os.getenv("ENTRY_START", "09:30")
-entry_end = os.getenv("ENTRY_END", "14:30")
+entry_end = os.getenv("ENTRY_END", "13:30")
 live_mode = os.getenv("LIVE_MODE", "0") == "1"
 log_path = os.getenv("TRADE_LOG_PATH", "/data/data/com.termux/files/home/paper_trading_lab/logs/trades_log.csv")
 max_poll_cycles = int(os.getenv("POLL_MAX_CYCLES", "60"))

@@ -12,6 +12,7 @@ from risk_guard import (
     get_macro_state as _get_macro_state,
 )
 _MTF_MODE = os.getenv("MTF_MODE", "adaptive").strip().lower()
+_USE_STRATEGY_SLTP = os.getenv("USE_STRATEGY_SLTP", "1") == "1"
 from strategies.supertrend_adx import check_supertrend_adx
 from strategies.cpr_breakout import check_cpr_breakout
 from strategies.iron_condor import check_iron_condor
@@ -240,7 +241,7 @@ bridge = TunedPaperBridge(
 bridge.prev_candle = recent[-1]
 bridge.max_consec_losses = int(os.getenv("MAX_CONSEC_LOSSES", "2"))
 bridge.sl_cooldown_minutes = int(os.getenv("SL_COOLDOWN_MINUTES", "15"))
-print(f"[QUALITY] MTF_MODE={_MTF_MODE} | csl={bridge.max_consec_losses} | sl_cd={bridge.sl_cooldown_minutes}m | macro={_macro_info['regime']} x{_macro_info['size_multiplier']} | lots={_base_lot_size}->{lot_size}")
+print(f"[QUALITY] MTF_MODE={_MTF_MODE} | csl={bridge.max_consec_losses} | sl_cd={bridge.sl_cooldown_minutes}m | macro={_macro_info['regime']} x{_macro_info['size_multiplier']} | lots={_base_lot_size}->{lot_size} | strat_sltp={int(_USE_STRATEGY_SLTP)}")
 
 last_c = None
 current_token = token
@@ -379,7 +380,9 @@ try:
                             _tg_alert(f"⚠️ paper_trading_lab BLOCKED: {_can_reason}")
                             return None
                     _log_option_signal(api, candle, _sig_side)
-                    return bridge.handle_candle(candle, signal_side=_sig_side)
+                    _sig_sl = getattr(_sig, "sl_points", None) if (_USE_STRATEGY_SLTP and "_sig" in locals()) else None
+                    _sig_tp = getattr(_sig, "tp_points", None) if (_USE_STRATEGY_SLTP and "_sig" in locals()) else None
+                    return bridge.handle_candle(candle, signal_side=_sig_side, sl_offset=_sig_sl, tp_offset=_sig_tp)
                 last_c = poll_live_candles(
                     api=api,
                     on_candle=_on_candle_with_strategy,
@@ -521,7 +524,9 @@ try:
                     _tg_alert(f"⚠️ paper_trading_lab BLOCKED: {_can_reason}")
                     return None
             _log_option_signal(api, candle, _sig_side)
-            return bridge.handle_candle(candle, signal_side=_sig_side)
+            _sig_sl = getattr(_sig, "sl_points", None) if (_USE_STRATEGY_SLTP and "_sig" in locals()) else None
+            _sig_tp = getattr(_sig, "tp_points", None) if (_USE_STRATEGY_SLTP and "_sig" in locals()) else None
+            return bridge.handle_candle(candle, signal_side=_sig_side, sl_offset=_sig_sl, tp_offset=_sig_tp)
         last_c = poll_live_candles(
             api=api,
             on_candle=_on_candle_with_strategy,

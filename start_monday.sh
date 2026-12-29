@@ -17,7 +17,7 @@ set -a && source .env && set +a
 
 # 5. Log options algos snapshot & run live poller
 python3 track_options_algos.py || true
-ACTIVE_STRATEGY="${ACTIVE_STRATEGY:-breakout_orb}" MTF_MODE="${MTF_MODE:-adaptive}" MAX_TRADES_PER_DAY="${MAX_TRADES_PER_DAY:-3}" MAX_DAILY_LOSS="${MAX_DAILY_LOSS:-3000.0}" MAX_CONSEC_LOSSES="${MAX_CONSEC_LOSSES:-2}" SL_COOLDOWN_MINUTES="${SL_COOLDOWN_MINUTES:-15}" POLL_MAX_CYCLES=8000 python3 run_live_poller.py
+ACTIVE_STRATEGY="${ACTIVE_STRATEGY:-breakout_orb}" MTF_MODE="${MTF_MODE:-adaptive}" MAX_TRADES_PER_DAY="${MAX_TRADES_PER_DAY:-3}" MAX_DAILY_LOSS="${MAX_DAILY_LOSS:-3000.0}" MAX_CONSEC_LOSSES="${MAX_CONSEC_LOSSES:-2}" SL_COOLDOWN_MINUTES="${SL_COOLDOWN_MINUTES:-15}" USE_STRATEGY_SLTP="${USE_STRATEGY_SLTP:-1}" POLL_MAX_CYCLES=8000 python3 run_live_poller.py
 
 # 6. Send EOD Telegram summary after session ends
 python3 calc_algos_pnl.py || true

@@ -238,6 +238,8 @@ class TunedPaperBridge:
         entry_time: Any,
         sl: float,
         tp: float,
+        stop_offset: Optional[float] = None,
+        target_offset: Optional[float] = None,
     ) -> Position:
         sig = inspect.signature(Position.__init__)
         params = sig.parameters
@@ -285,8 +287,8 @@ class TunedPaperBridge:
                 entry_price=entry_price,
                 stop_price=sl,
                 target_price=tp,
-                stop_offset=self.stop_offset,
-                target_offset=self.target_offset,
+                stop_offset=self.stop_offset if stop_offset is None else stop_offset,
+                target_offset=self.target_offset if target_offset is None else target_offset,
                 geometry_direction=geometry_direction,
             )
 
@@ -392,7 +394,13 @@ class TunedPaperBridge:
 
         return True
 
-    def handle_candle(self, candle: Dict[str, Any], signal_side: Optional[str] = None) -> None:
+    def handle_candle(
+        self,
+        candle: Dict[str, Any],
+        signal_side: Optional[str] = None,
+        sl_offset: Optional[float] = None,
+        tp_offset: Optional[float] = None,
+    ) -> None:
         _side = (signal_side or "BUY").strip().upper()
         if _side not in ("BUY", "SELL"):
             _side = "BUY"
@@ -484,12 +492,28 @@ class TunedPaperBridge:
                     min_lots=self.min_lots,
                 )
                 if qty > 0:
+                    _sl_off = self.stop_offset
+                    if sl_offset is not None:
+                        try:
+                            _sv = float(sl_offset)
+                            if _sv > 0:
+                                _sl_off = _sv
+                        except (TypeError, ValueError):
+                            pass
+                    _tp_off = self.target_offset
+                    if tp_offset is not None:
+                        try:
+                            _tv = float(tp_offset)
+                            if _tv > 0:
+                                _tp_off = _tv
+                        except (TypeError, ValueError):
+                            pass
                     if _side == "SELL":
-                        sl = round(entry_price + self.stop_offset, 2)
-                        tp = round(entry_price - self.target_offset, 2)
+                        sl = round(entry_price + _sl_off, 2)
+                        tp = round(entry_price - _tp_off, 2)
                     else:
-                        sl = round(entry_price - self.stop_offset, 2)
-                        tp = round(entry_price + self.target_offset, 2)
+                        sl = round(entry_price - _sl_off, 2)
+                        tp = round(entry_price + _tp_off, 2)
                     position_obj = self._build_position(
                         symbol=symbol,
                         side=(signal_side.upper() if signal_side and signal_side.upper() in ("BUY", "SELL") else "BUY"),
@@ -498,6 +522,8 @@ class TunedPaperBridge:
                         entry_time=ts,
                         sl=sl,
                         tp=tp,
+                        stop_offset=_sl_off,
+                        target_offset=_tp_off,
                     )
                     self._open_engine_position(
                         position_obj=position_obj,

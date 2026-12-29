@@ -131,7 +131,14 @@ class BreakoutORBStrategy(BaseStrategy):
     def evaluate(self, candles: List[Dict[str, Any]], context: Optional[Dict[str, Any]] = None) -> StrategySignal:
         if len(candles) < 6:
             return StrategySignal("HOLD", self.name, "insufficient_candles", self.sl_points, self.tp_points)
-        orb_window = candles[:3]
+        last_day = str(candles[-1].get("timestamp") or "")[:10]
+        if last_day:
+            day_candles = [x for x in candles if str(x.get("timestamp") or "")[:10] == last_day]
+            if len(day_candles) < 4:
+                return StrategySignal("HOLD", self.name, "orb_forming", self.sl_points, self.tp_points)
+            orb_window = day_candles[:3]
+        else:
+            orb_window = candles[:3]
         orb_high = max(float(x["high"]) for x in orb_window)
         orb_low = min(float(x["low"]) for x in orb_window)
         last_close = float(candles[-1]["close"])

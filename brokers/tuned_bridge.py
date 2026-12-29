@@ -148,6 +148,8 @@ class TunedPaperBridge:
         self.current_day: Optional[str] = None
         self.day_trade_count: int = 0
         self.day_pnl: float = 0.0
+        self.consec_losses = 0
+        self.cooldown_until = None
         self.day_halted: bool = False
 
     def _roll_day_if_needed(self, ts: Any) -> None:
@@ -156,6 +158,8 @@ class TunedPaperBridge:
             self.current_day = day_key
             self.day_trade_count = 0
             self.day_pnl = 0.0
+            self.consec_losses = 0
+            self.cooldown_until = None
             self.day_halted = False
 
     def _record_day_pnl(self, pnl: Any) -> None:
@@ -166,6 +170,22 @@ class TunedPaperBridge:
         except (TypeError, ValueError):
             return
         self.day_pnl += val
+        _max_csl = int(getattr(self, "max_consec_losses", 0) or 0)
+        _cd_min = int(getattr(self, "sl_cooldown_minutes", 0) or 0)
+        if val > 0.0:
+            self.consec_losses = 0
+        else:
+            self.consec_losses = int(getattr(self, "consec_losses", 0) or 0) + 1
+            if _cd_min > 0:
+                from datetime import datetime as _dt_cls, timedelta as _td_cls
+                try:
+                    _raw_ts = getattr(self, "_last_ts", None)
+                    _dt = _raw_ts if isinstance(_raw_ts, _dt_cls) else _dt_cls.fromisoformat(str(_raw_ts).strip())
+                    self.cooldown_until = _dt + _td_cls(minutes=_cd_min)
+                except Exception:
+                    pass
+            if _max_csl > 0 and self.consec_losses >= _max_csl:
+                self.day_halted = True
         if self.max_daily_loss > 0.0 and self.day_pnl <= -self.max_daily_loss:
             self.day_halted = True
 
@@ -180,6 +200,21 @@ class TunedPaperBridge:
             return False
         if self.max_trades_per_day > 0 and self.day_trade_count >= self.max_trades_per_day:
             return False
+        _max_csl = int(getattr(self, "max_consec_losses", 0) or 0)
+        if _max_csl > 0 and int(getattr(self, "consec_losses", 0) or 0) >= _max_csl:
+            return False
+        _cd_until = getattr(self, "cooldown_until", None)
+        if _cd_until is not None:
+            from datetime import datetime as _dt_cls
+            try:
+                _now = ts if isinstance(ts, _dt_cls) else _dt_cls.fromisoformat(str(ts).strip())
+                if (_now.tzinfo is not None) != (_cd_until.tzinfo is not None):
+                    _now = _now.replace(tzinfo=None)
+                    _cd_until = _cd_until.replace(tzinfo=None)
+                if _now < _cd_until:
+                    return False
+            except Exception:
+                pass
         if not self._is_within_entry_window(ts):
             return False
         return True
@@ -362,6 +397,7 @@ class TunedPaperBridge:
         if _side not in ("BUY", "SELL"):
             _side = "BUY"
         ts = candle["timestamp"]
+        self._last_ts = ts
         self._roll_day_if_needed(ts)
         symbol = candle.get("symbol", "NSE-NIFTY")
         high = float(candle["high"])

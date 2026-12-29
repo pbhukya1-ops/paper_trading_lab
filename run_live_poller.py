@@ -1,7 +1,14 @@
 from strategies.protective_put import check_protective_put
 from strategies.ratio_backspread import check_ratio_backspread
 from strategies.calendar_spread import check_calendar_spread
-from strategies.mtf_filter import get_15m_trend
+from strategies.mtf_filter import (
+    get_15m_trend,
+    get_mtf_snapshot as _get_mtf_snapshot,
+    format_mtf_label as _format_mtf_label,
+    check_mtf_gate as _check_mtf_gate,
+)
+from risk_guard import get_macro_state as _get_macro_state
+_MTF_MODE = os.getenv("MTF_MODE", "adaptive").strip().lower()
 from strategies.supertrend_adx import check_supertrend_adx
 from strategies.cpr_breakout import check_cpr_breakout
 from strategies.iron_condor import check_iron_condor
@@ -13,7 +20,7 @@ from strategies.rsi_mean_reversion import check_rsi_mean_reversion
 # --- AUTO RISK GUARD & TELEGRAM ---
 from risk_guard import RiskGuard as _RiskGuard
 from telegram_alerts import send_telegram_alert as _tg_alert
-_RISK_GUARD = _RiskGuard(max_daily_loss=3000.0, square_off_hour=15, square_off_minute=20)
+_RISK_GUARD = _RiskGuard(max_daily_loss=3000.0, square_off_hour=15, square_off_minute=15)
 # --- END AUTO RISK GUARD & TELEGRAM ---
 
 # --- AUTO HOLIDAY CHECK ---
@@ -226,6 +233,10 @@ bridge = TunedPaperBridge(
     entry_end=entry_end,
 )
 bridge.prev_candle = recent[-1]
+bridge.max_consec_losses = int(os.getenv("MAX_CONSEC_LOSSES", "2"))
+bridge.sl_cooldown_minutes = int(os.getenv("SL_COOLDOWN_MINUTES", "15"))
+_macro_info = _get_macro_state()
+print(f"[QUALITY] MTF_MODE={_MTF_MODE} | csl={bridge.max_consec_losses} | sl_cd={bridge.sl_cooldown_minutes}m | macro={_macro_info['regime']} x{_macro_info['size_multiplier']}")
 
 last_c = None
 current_token = token
@@ -253,89 +264,116 @@ try:
                     _history.append(candle)
                     if len(_history) >= 6:
                         _sig = active_strategy.evaluate(_history[-120:])
+                        _mtf_snap = _get_mtf_snapshot(_history[-300:])
+                        _mtf_15m = _format_mtf_label(_mtf_snap)
                         print(f"[SIG] {active_strategy.name}: {_sig.action} ({_sig.reason})")
                         try:
-                            _mtf_15m = get_15m_trend(df)
+                            _mtf_15m = _format_mtf_label(_mtf_snap)
                             _rsi_sig = check_rsi_mean_reversion(df)
                             if _rsi_sig.action != "HOLD":
                                 print(f"[RSI_MR] {_rsi_sig.action} | RSI={_rsi_sig.rsi} | {_rsi_sig.reason}")
-                                _tg_alert(f"📊 RSI Mean Reversion (PAPER)\nAction: {_rsi_sig.action}\nRSI: {_rsi_sig.rsi}\nReason: {_rsi_sig.reason}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_rsi_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_rsi_sig")[0]:
+                                    _tg_alert(f"📊 RSI Mean Reversion (PAPER)\nAction: {_rsi_sig.action}\nRSI: {_rsi_sig.rsi}\nReason: {_rsi_sig.reason}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _orb_sig = check_orb_breakout(df)
                             if _orb_sig.action != "HOLD":
                                 print(f"[ORB] {_orb_sig.action} | {_orb_sig.reason}")
-                                _tg_alert(f"🚀 ORB 15m (PAPER)\nAction: {_orb_sig.action}\nRange: {_orb_sig.range_low}-{_orb_sig.range_high}\nClose: {_orb_sig.close}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_orb_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_orb_sig")[0]:
+                                    _tg_alert(f"🚀 ORB 15m (PAPER)\nAction: {_orb_sig.action}\nRange: {_orb_sig.range_low}-{_orb_sig.range_high}\nClose: {_orb_sig.close}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _vw_sig = check_vwap_ema9(df)
                             if _vw_sig.action != "HOLD":
                                 print(f"[VWAP_EMA9] {_vw_sig.action} | {_vw_sig.reason}")
-                                _tg_alert(f"📈 VWAP+9EMA (PAPER)\nAction: {_vw_sig.action}\nClose: {_vw_sig.close} | VWAP: {_vw_sig.vwap} | EMA9: {_vw_sig.ema9}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_vw_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_vw_sig")[0]:
+                                    _tg_alert(f"📈 VWAP+9EMA (PAPER)\nAction: {_vw_sig.action}\nClose: {_vw_sig.close} | VWAP: {_vw_sig.vwap} | EMA9: {_vw_sig.ema9}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _ds_sig = check_debit_spread(df)
                             if _ds_sig.action != "HOLD":
                                 print(f"[DEBIT_SPREAD] {_ds_sig.action} | ATM={_ds_sig.atm_strike}")
-                                _tg_alert(f"🎯 Debit Spread (PAPER)\nAction: {_ds_sig.action}\nATM: {_ds_sig.atm_strike}\nLegs: {_ds_sig.legs}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_ds_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_ds_sig")[0]:
+                                    _tg_alert(f"🎯 Debit Spread (PAPER)\nAction: {_ds_sig.action}\nATM: {_ds_sig.atm_strike}\nLegs: {_ds_sig.legs}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _st_sig = check_supertrend_adx(df)
                             if _st_sig.action != "HOLD":
                                 print(f"[ST_ADX] {_st_sig.action} | ADX={_st_sig.adx} | {_st_sig.reason}")
-                                _tg_alert(f"🔥 Supertrend+ADX (PAPER)\nAction: {_st_sig.action}\nADX: {_st_sig.adx} | Close: {_st_sig.close}\nReason: {_st_sig.reason}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_st_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_st_sig")[0]:
+                                    _tg_alert(f"🔥 Supertrend+ADX (PAPER)\nAction: {_st_sig.action}\nADX: {_st_sig.adx} | Close: {_st_sig.close}\nReason: {_st_sig.reason}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _cpr_sig = check_cpr_breakout(df)
                             if _cpr_sig.action != "HOLD":
                                 print(f"[CPR] {_cpr_sig.action} | Type={_cpr_sig.cpr_type} | {_cpr_sig.reason}")
-                                _tg_alert(f"📌 CPR Breakout (PAPER)\nAction: {_cpr_sig.action}\nType: {_cpr_sig.cpr_type} | TC: {_cpr_sig.tc} | BC: {_cpr_sig.bc}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_cpr_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_cpr_sig")[0]:
+                                    _tg_alert(f"📌 CPR Breakout (PAPER)\nAction: {_cpr_sig.action}\nType: {_cpr_sig.cpr_type} | TC: {_cpr_sig.tc} | BC: {_cpr_sig.bc}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _ic_sig = check_iron_condor(df)
                             if _ic_sig.action != "HOLD":
                                 print(f"[IRON_CONDOR] {_ic_sig.action} | ATM={_ic_sig.atm_strike}")
-                                _tg_alert(f"🦅 Iron Condor (PAPER)\nATM: {_ic_sig.atm_strike}\nLegs: {_ic_sig.legs}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_ic_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_ic_sig")[0]:
+                                    _tg_alert(f"🦅 Iron Condor (PAPER)\nATM: {_ic_sig.atm_strike}\nLegs: {_ic_sig.legs}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _pdh_sig = check_pdh_pdl_breakout(df)
                             if _pdh_sig.action != "HOLD":
                                 print(f"[PDH_PDL] {_pdh_sig.action} | {_pdh_sig.reason}")
-                                _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_pdh_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_pdh_sig")[0]:
+                                    _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _pp_sig = check_protective_put(df)
                             if _pp_sig.action != "HOLD":
                                 print(f"[PROTECTIVE_PUT] {_pp_sig.action} | Hedge={_pp_sig.hedge_strike}")
-                                _tg_alert(f"🛡️ Protective Put (PAPER)\nATM: {_pp_sig.atm_strike} | Hedge PE: {_pp_sig.hedge_strike}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_pp_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_pp_sig")[0]:
+                                    _tg_alert(f"🛡️ Protective Put (PAPER)\nATM: {_pp_sig.atm_strike} | Hedge PE: {_pp_sig.hedge_strike}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _rb_sig = check_ratio_backspread(df)
                             if _rb_sig.action != "HOLD":
                                 print(f"[RATIO_BS] {_rb_sig.action} | ATM={_rb_sig.atm_strike}")
-                                _tg_alert(f"⚡ Ratio Backspread (PAPER)\nAction: {_rb_sig.action}\nATM: {_rb_sig.atm_strike}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_rb_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_rb_sig")[0]:
+                                    _tg_alert(f"⚡ Ratio Backspread (PAPER)\nAction: {_rb_sig.action}\nATM: {_rb_sig.atm_strike}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                         try:
                             _cs_sig = check_calendar_spread(df)
                             if _cs_sig.action != "HOLD":
                                 print(f"[CALENDAR] {_cs_sig.action} | ATM={_cs_sig.atm_strike}")
-                                _tg_alert(f"📅 Calendar Spread (PAPER)\nAction: {_cs_sig.action}\nATM: {_cs_sig.atm_strike}\n15m Trend: {_mtf_15m}")
+                                if _check_mtf_gate(getattr(_cs_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_cs_sig")[0]:
+                                    _tg_alert(f"📅 Calendar Spread (PAPER)\nAction: {_cs_sig.action}\nATM: {_cs_sig.atm_strike}\n15m Trend: {_mtf_15m}")
                         except Exception:
                             pass
                     _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None
                     _sig_side = _raw_action.strip().upper() if isinstance(_raw_action, str) and _raw_action.strip().upper() in ("BUY", "SELL") else None
+                    _has_pos = any(getattr(engine, _a, None) is not None for _a in ("current_position", "position", "open_position")) or (getattr(bridge, "active_entry", None) is not None)
                     if _sig_side is None:
+                        if _has_pos:
+                            return bridge.handle_candle(candle, signal_side=None)
                         return None
+                    if not _has_pos:
+                        _mtf_ok, _mtf_reason = _check_mtf_gate(_sig_side, _mtf_snap, mode=_MTF_MODE, strategy_name=active_strategy.name)
+                        if not _mtf_ok:
+                            print(f"[MTF BLOCK] {_mtf_reason} | {_mtf_15m}")
+                            return None
+                    if not _has_pos:
+                        _can_ok, _can_reason = _RISK_GUARD.can_trade()
+                        if not _can_ok:
+                            print(f"[RISK BLOCK] {_can_reason}")
+                            _tg_alert(f"⚠️ paper_trading_lab BLOCKED: {_can_reason}")
+                            return None
                     _log_option_signal(api, candle, _sig_side)
                     return bridge.handle_candle(candle, signal_side=_sig_side)
                 last_c = poll_live_candles(
@@ -369,88 +407,115 @@ try:
             _history.append(candle)
             if len(_history) >= 6:
                 _sig = active_strategy.evaluate(_history[-120:])
+                _mtf_snap = _get_mtf_snapshot(_history[-300:])
+                _mtf_15m = _format_mtf_label(_mtf_snap)
                 print(f"[SIG] {active_strategy.name}: {_sig.action} ({_sig.reason})")
                 try:
                     _rsi_sig = check_rsi_mean_reversion(df)
                     if _rsi_sig.action != "HOLD":
                         print(f"[RSI_MR] {_rsi_sig.action} | RSI={_rsi_sig.rsi} | {_rsi_sig.reason}")
-                        _tg_alert(f"📊 RSI Mean Reversion (PAPER)\nAction: {_rsi_sig.action}\nRSI: {_rsi_sig.rsi}\nReason: {_rsi_sig.reason}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_rsi_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_rsi_sig")[0]:
+                            _tg_alert(f"📊 RSI Mean Reversion (PAPER)\nAction: {_rsi_sig.action}\nRSI: {_rsi_sig.rsi}\nReason: {_rsi_sig.reason}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _orb_sig = check_orb_breakout(df)
                     if _orb_sig.action != "HOLD":
                         print(f"[ORB] {_orb_sig.action} | {_orb_sig.reason}")
-                        _tg_alert(f"🚀 ORB 15m (PAPER)\nAction: {_orb_sig.action}\nRange: {_orb_sig.range_low}-{_orb_sig.range_high}\nClose: {_orb_sig.close}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_orb_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_orb_sig")[0]:
+                            _tg_alert(f"🚀 ORB 15m (PAPER)\nAction: {_orb_sig.action}\nRange: {_orb_sig.range_low}-{_orb_sig.range_high}\nClose: {_orb_sig.close}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _vw_sig = check_vwap_ema9(df)
                     if _vw_sig.action != "HOLD":
                         print(f"[VWAP_EMA9] {_vw_sig.action} | {_vw_sig.reason}")
-                        _tg_alert(f"📈 VWAP+9EMA (PAPER)\nAction: {_vw_sig.action}\nClose: {_vw_sig.close} | VWAP: {_vw_sig.vwap} | EMA9: {_vw_sig.ema9}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_vw_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_vw_sig")[0]:
+                            _tg_alert(f"📈 VWAP+9EMA (PAPER)\nAction: {_vw_sig.action}\nClose: {_vw_sig.close} | VWAP: {_vw_sig.vwap} | EMA9: {_vw_sig.ema9}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _ds_sig = check_debit_spread(df)
                     if _ds_sig.action != "HOLD":
                         print(f"[DEBIT_SPREAD] {_ds_sig.action} | ATM={_ds_sig.atm_strike}")
-                        _tg_alert(f"🎯 Debit Spread (PAPER)\nAction: {_ds_sig.action}\nATM: {_ds_sig.atm_strike}\nLegs: {_ds_sig.legs}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_ds_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_ds_sig")[0]:
+                            _tg_alert(f"🎯 Debit Spread (PAPER)\nAction: {_ds_sig.action}\nATM: {_ds_sig.atm_strike}\nLegs: {_ds_sig.legs}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _st_sig = check_supertrend_adx(df)
                     if _st_sig.action != "HOLD":
                         print(f"[ST_ADX] {_st_sig.action} | ADX={_st_sig.adx} | {_st_sig.reason}")
-                        _tg_alert(f"🔥 Supertrend+ADX (PAPER)\nAction: {_st_sig.action}\nADX: {_st_sig.adx} | Close: {_st_sig.close}\nReason: {_st_sig.reason}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_st_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_st_sig")[0]:
+                            _tg_alert(f"🔥 Supertrend+ADX (PAPER)\nAction: {_st_sig.action}\nADX: {_st_sig.adx} | Close: {_st_sig.close}\nReason: {_st_sig.reason}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _cpr_sig = check_cpr_breakout(df)
                     if _cpr_sig.action != "HOLD":
                         print(f"[CPR] {_cpr_sig.action} | Type={_cpr_sig.cpr_type} | {_cpr_sig.reason}")
-                        _tg_alert(f"📌 CPR Breakout (PAPER)\nAction: {_cpr_sig.action}\nType: {_cpr_sig.cpr_type} | TC: {_cpr_sig.tc} | BC: {_cpr_sig.bc}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_cpr_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_cpr_sig")[0]:
+                            _tg_alert(f"📌 CPR Breakout (PAPER)\nAction: {_cpr_sig.action}\nType: {_cpr_sig.cpr_type} | TC: {_cpr_sig.tc} | BC: {_cpr_sig.bc}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _ic_sig = check_iron_condor(df)
                     if _ic_sig.action != "HOLD":
                         print(f"[IRON_CONDOR] {_ic_sig.action} | ATM={_ic_sig.atm_strike}")
-                        _tg_alert(f"🦅 Iron Condor (PAPER)\nATM: {_ic_sig.atm_strike}\nLegs: {_ic_sig.legs}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_ic_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_ic_sig")[0]:
+                            _tg_alert(f"🦅 Iron Condor (PAPER)\nATM: {_ic_sig.atm_strike}\nLegs: {_ic_sig.legs}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _pdh_sig = check_pdh_pdl_breakout(df)
                     if _pdh_sig.action != "HOLD":
                         print(f"[PDH_PDL] {_pdh_sig.action} | {_pdh_sig.reason}")
-                        _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_pdh_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_pdh_sig")[0]:
+                            _tg_alert(f"📊 PDH/PDL Breakout (PAPER)\nAction: {_pdh_sig.action}\nPDH: {_pdh_sig.pdh} | PDL: {_pdh_sig.pdl} | Close: {_pdh_sig.close}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _pp_sig = check_protective_put(df)
                     if _pp_sig.action != "HOLD":
                         print(f"[PROTECTIVE_PUT] {_pp_sig.action} | Hedge={_pp_sig.hedge_strike}")
-                        _tg_alert(f"🛡️ Protective Put (PAPER)\nATM: {_pp_sig.atm_strike} | Hedge PE: {_pp_sig.hedge_strike}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_pp_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_pp_sig")[0]:
+                            _tg_alert(f"🛡️ Protective Put (PAPER)\nATM: {_pp_sig.atm_strike} | Hedge PE: {_pp_sig.hedge_strike}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _rb_sig = check_ratio_backspread(df)
                     if _rb_sig.action != "HOLD":
                         print(f"[RATIO_BS] {_rb_sig.action} | ATM={_rb_sig.atm_strike}")
-                        _tg_alert(f"⚡ Ratio Backspread (PAPER)\nAction: {_rb_sig.action}\nATM: {_rb_sig.atm_strike}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_rb_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_rb_sig")[0]:
+                            _tg_alert(f"⚡ Ratio Backspread (PAPER)\nAction: {_rb_sig.action}\nATM: {_rb_sig.atm_strike}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
                 try:
                     _cs_sig = check_calendar_spread(df)
                     if _cs_sig.action != "HOLD":
                         print(f"[CALENDAR] {_cs_sig.action} | ATM={_cs_sig.atm_strike}")
-                        _tg_alert(f"📅 Calendar Spread (PAPER)\nAction: {_cs_sig.action}\nATM: {_cs_sig.atm_strike}\n15m Trend: {_mtf_15m}")
+                        if _check_mtf_gate(getattr(_cs_sig, "action", "HOLD"), _mtf_snap, mode=_MTF_MODE, strategy_name="_cs_sig")[0]:
+                            _tg_alert(f"📅 Calendar Spread (PAPER)\nAction: {_cs_sig.action}\nATM: {_cs_sig.atm_strike}\n15m Trend: {_mtf_15m}")
                 except Exception:
                     pass
             _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None
             _sig_side = _raw_action.strip().upper() if isinstance(_raw_action, str) and _raw_action.strip().upper() in ("BUY", "SELL") else None
+            _has_pos = any(getattr(engine, _a, None) is not None for _a in ("current_position", "position", "open_position")) or (getattr(bridge, "active_entry", None) is not None)
             if _sig_side is None:
+                if _has_pos:
+                    return bridge.handle_candle(candle, signal_side=None)
                 return None
+            if not _has_pos:
+                _mtf_ok, _mtf_reason = _check_mtf_gate(_sig_side, _mtf_snap, mode=_MTF_MODE, strategy_name=active_strategy.name)
+                if not _mtf_ok:
+                    print(f"[MTF BLOCK] {_mtf_reason} | {_mtf_15m}")
+                    return None
+            if not _has_pos:
+                _can_ok, _can_reason = _RISK_GUARD.can_trade()
+                if not _can_ok:
+                    print(f"[RISK BLOCK] {_can_reason}")
+                    _tg_alert(f"⚠️ paper_trading_lab BLOCKED: {_can_reason}")
+                    return None
             _log_option_signal(api, candle, _sig_side)
             return bridge.handle_candle(candle, signal_side=_sig_side)
         last_c = poll_live_candles(

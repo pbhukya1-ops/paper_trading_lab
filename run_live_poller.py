@@ -7,7 +7,10 @@ from strategies.mtf_filter import (
     format_mtf_label as _format_mtf_label,
     check_mtf_gate as _check_mtf_gate,
 )
-from risk_guard import get_macro_state as _get_macro_state
+from risk_guard import (
+    apply_macro_sizing as _apply_macro_sizing,
+    get_macro_state as _get_macro_state,
+)
 _MTF_MODE = os.getenv("MTF_MODE", "adaptive").strip().lower()
 from strategies.supertrend_adx import check_supertrend_adx
 from strategies.cpr_breakout import check_cpr_breakout
@@ -148,14 +151,14 @@ def _load_env_file(path_str):
         if not s or s.startswith('#') or '=' not in s:
             continue
         k, v = s.split('=', 1)
-        os.environ[k.strip()] = v.strip().strip('"').strip("'")
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 _load_env_file(str(pathlib.Path(__file__).resolve().parent / ".env"))
 lot_size = int(os.getenv("LOT_SIZE", "1"))
 stop_offset = float(os.getenv("STOP_OFFSET", "25.0"))
 target_offset = float(os.getenv("TARGET_OFFSET", "25.0"))
-max_trades_per_day = int(os.getenv("MAX_TRADES_PER_DAY", "4"))
-max_daily_loss = float(os.getenv("MAX_DAILY_LOSS", "50.0"))
+max_trades_per_day = int(os.getenv("MAX_TRADES_PER_DAY", "3"))
+max_daily_loss = float(os.getenv("MAX_DAILY_LOSS", "3000.0"))
 entry_start = os.getenv("ENTRY_START", "09:30")
 entry_end = os.getenv("ENTRY_END", "14:30")
 live_mode = os.getenv("LIVE_MODE", "0") == "1"
@@ -220,6 +223,8 @@ if not recent:
     raise RuntimeError("ప్రస్తుత క్యాండిల్ సమాచారం అందలేదు.")
 
 engine = PaperEngine()
+_base_lot_size = lot_size
+lot_size, _macro_info = _apply_macro_sizing(_base_lot_size, min_lots=1)
 bridge = TunedPaperBridge(
     engine=engine,
     lot_size=lot_size,
@@ -235,8 +240,7 @@ bridge = TunedPaperBridge(
 bridge.prev_candle = recent[-1]
 bridge.max_consec_losses = int(os.getenv("MAX_CONSEC_LOSSES", "2"))
 bridge.sl_cooldown_minutes = int(os.getenv("SL_COOLDOWN_MINUTES", "15"))
-_macro_info = _get_macro_state()
-print(f"[QUALITY] MTF_MODE={_MTF_MODE} | csl={bridge.max_consec_losses} | sl_cd={bridge.sl_cooldown_minutes}m | macro={_macro_info['regime']} x{_macro_info['size_multiplier']}")
+print(f"[QUALITY] MTF_MODE={_MTF_MODE} | csl={bridge.max_consec_losses} | sl_cd={bridge.sl_cooldown_minutes}m | macro={_macro_info['regime']} x{_macro_info['size_multiplier']} | lots={_base_lot_size}->{lot_size}")
 
 last_c = None
 current_token = token

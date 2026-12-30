@@ -370,7 +370,7 @@ try:
                             pass
                     _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None
                     _sig_side = _raw_action.strip().upper() if isinstance(_raw_action, str) and _raw_action.strip().upper() in ("BUY", "SELL") else None
-                    _has_pos = any(getattr(engine, _a, None) is not None for _a in ("current_position", "position", "open_position")) or (getattr(bridge, "active_entry", None) is not None)
+                    _has_pos = any((_v is not None and not callable(_v)) for _v in (getattr(engine, _a, None) for _a in ("current_position", "position"))) or (getattr(bridge, "active_entry", None) is not None)
                     if _sig_side is None:
                         if _has_pos:
                             return bridge.handle_candle(candle, signal_side=None)
@@ -514,7 +514,7 @@ try:
                     pass
             _raw_action = getattr(_sig, "action", None) if "_sig" in locals() else None
             _sig_side = _raw_action.strip().upper() if isinstance(_raw_action, str) and _raw_action.strip().upper() in ("BUY", "SELL") else None
-            _has_pos = any(getattr(engine, _a, None) is not None for _a in ("current_position", "position", "open_position")) or (getattr(bridge, "active_entry", None) is not None)
+            _has_pos = any((_v is not None and not callable(_v)) for _v in (getattr(engine, _a, None) for _a in ("current_position", "position"))) or (getattr(bridge, "active_entry", None) is not None)
             if _sig_side is None:
                 if _has_pos:
                     return bridge.handle_candle(candle, signal_side=None)
@@ -548,7 +548,7 @@ try:
 except KeyboardInterrupt:
     print("\nStopping live poller...")
 finally:
-    has_pos = any(getattr(engine, a, None) is not None for a in ("current_position", "position", "open_position")) or (getattr(bridge, "active_entry", None) is not None)
+    has_pos = any((_v is not None and not callable(_v)) for _v in (getattr(engine, a, None) for a in ("current_position", "position"))) or (getattr(bridge, "active_entry", None) is not None)
     if has_pos and last_c is not None:
         ts_raw = str(last_c.get("timestamp", ""))
         trade_date = ts_raw[:10]

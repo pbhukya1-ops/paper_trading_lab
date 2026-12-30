@@ -465,7 +465,7 @@ class TunedPaperBridge:
 
         pos_after = getattr(self.engine, "current_position", None)
         self._record_candle_history(candle)
-        if pos_after is None and self.prev_candle is not None and self._can_open_new_trade(ts):
+        if pos_after is None and isinstance(signal_side, str) and signal_side.strip().upper() in ("BUY", "SELL") and self.prev_candle is not None and self._can_open_new_trade(ts):
             if not self._has_momentum(candle):
                 _side = signal_side.upper() if signal_side and signal_side.upper() in ("BUY", "SELL") else "BUY"
                 print(f"[{ts}] SKIP({_side}): low_momentum range={high-low:.2f}")

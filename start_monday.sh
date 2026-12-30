@@ -25,3 +25,4 @@ ACTIVE_STRATEGY="${ACTIVE_STRATEGY:-breakout_orb}" MTF_MODE="${MTF_MODE:-adaptiv
 python3 calc_algos_pnl.py || true
 python3 eod_telegram_summary.py || true
 python3 strategy_metrics.py || true
+python3 log_rotate.py || true

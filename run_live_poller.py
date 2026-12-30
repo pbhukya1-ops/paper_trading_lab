@@ -420,7 +420,7 @@ try:
                         api = GrowwAPI(current_token)
                         print("[AUTH] Updated GROWW_ACCESS_TOKEN in .env and reconnected.")
                 except Exception as exc:
-        _net_backoff.wait_next(str(exc))
+                    _net_backoff.wait_next(str(exc))
                     print(f"[AUTH] Auto-refresh failed ({exc}). Waiting 30s...")
                     time.sleep(30)
     else:

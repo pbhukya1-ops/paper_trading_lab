@@ -10,23 +10,31 @@ def summarize_trades(csv_path: str = "logs/trades_log.csv") -> str:
     if not path.exists():
         return "No trades_log.csv found."
 
-    by_strat = defaultdict(list)
+    by_group = defaultdict(list)
     with path.open("r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            pnl_raw = row.get("pnl") or row.get("realized_pnl") or ""
-            strat = (row.get("strategy") or row.get("tag") or "unknown").strip()
+            event = (row.get("event") or "").strip().upper()
+            if event in ("OPENED", "SESSION_SUMMARY"):
+                continue
+            pnl_raw = (row.get("pnl") or "").strip()
+            if pnl_raw == "":
+                continue
             try:
-                if pnl_raw != "":
-                    by_strat[strat].append(float(pnl_raw))
+                pnl_val = float(pnl_raw)
             except ValueError:
                 continue
 
-    if not by_strat:
+            mode = (row.get("mode") or "unknown").strip()
+            symbol = (row.get("symbol") or "unknown").strip()
+            group = f"{mode} | {symbol}"
+            by_group[group].append(pnl_val)
+
+    if not by_group:
         return "No closed trade PnL rows yet."
 
-    lines = ["📊 Per-Strategy EOD Metrics"]
-    for strat, pnls in by_strat.items():
+    lines = ["📊 Closed Trade Metrics (by Mode & Symbol)"]
+    for group, pnls in by_group.items():
         n = len(pnls)
         wins = [p for p in pnls if p > 0]
         losses = [p for p in pnls if p < 0]
@@ -47,7 +55,7 @@ def summarize_trades(csv_path: str = "logs/trades_log.csv") -> str:
 
         pf_str = f"{pf:.2f}" if pf != float("inf") else "∞"
         lines.append(
-            f"• {strat} ({n} trades)\n"
+            f"• {group} ({n} trades)\n"
             f"  Win: {win_rate:.1f}% | PF: {pf_str} | MaxDD: ₹{max_dd:.2f} | Exp: ₹{expectancy:.2f}"
         )
     return "\n".join(lines)

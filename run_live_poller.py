@@ -124,6 +124,12 @@ from brokers.trade_logger import TradeLogger
 from brokers.tuned_bridge import TunedPaperBridge
 from strategies import get_strategy
 from eod_carry import evaluate_eod_carry
+# --- Auto-integrated safety guards ---
+from ltp_guard import get_valid_ltp, send_telegram_alert
+from net_guard import NetworkBackoff, StaleDataMonitor
+_net_backoff = NetworkBackoff(schedule=(5, 10, 30, 60))
+_stale_monitor = StaleDataMonitor(stale_minutes=10)
+# -------------------------------------
 
 ENV_PATH = "/data/data/com.termux/files/home/paper_trading_lab/.env"
 

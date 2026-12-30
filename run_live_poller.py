@@ -1,3 +1,4 @@
+import os
 from strategies.protective_put import check_protective_put
 from strategies.ratio_backspread import check_ratio_backspread
 from strategies.calendar_spread import check_calendar_spread

@@ -266,7 +266,7 @@ try:
         from zoneinfo import ZoneInfo
         ist_tz = ZoneInfo("Asia/Kolkata")
         while True:
-    _stale_monitor.check()
+            _stale_monitor.check()
             now_ist = datetime.now(ist_tz)
             if now_ist.hour > 15 or (now_ist.hour == 15 and now_ist.minute >= 31):
                 print(f"[{now_ist.strftime('%H:%M:%S')}] Market closed for the day. Exiting.")

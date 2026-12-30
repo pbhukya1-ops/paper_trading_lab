@@ -53,6 +53,9 @@ def _log_option_signal(api_client, candle, side):
         if not opt:
             return
         ltp = get_option_ltp(api_client, opt)
+        if not ltp or float(ltp) <= 0:
+            send_telegram_alert(f"⚠️ SKIPPED: Invalid option LTP={ltp} for {opt.get('trading_symbol', 'OPT')}")
+            return
         _can_ok, _can_reason = _RISK_GUARD.can_trade()
         if not _can_ok:
             print(f"[RISK BLOCK] {_can_reason}")

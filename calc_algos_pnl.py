@@ -59,6 +59,8 @@ def compute_pnl_report(target_date: str | None = None, slippage_pct: float = 0.0
                 except Exception:
                     pass
 
+            if entry_ltp <= 0 or exit_ltp <= 0:
+                continue
             buy_val = entry_ltp * lot if action == "BUY" else exit_ltp * lot
             sell_val = exit_ltp * lot if action == "BUY" else entry_ltp * lot
             gross = (exit_ltp - entry_ltp) * lot if action == "BUY" else (entry_ltp - exit_ltp) * lot

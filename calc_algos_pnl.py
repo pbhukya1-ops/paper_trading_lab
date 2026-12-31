@@ -35,6 +35,7 @@ def compute_pnl_report(target_date: str | None = None, slippage_pct: float = 0.0
     rg = RiskGuard()
     strategy_stats: dict[str, dict] = {}
     skipped = 0
+    seen: set = set()  # a restart logs the same legs again; count the first only
 
     with open(OUT_LOG, "r", encoding="utf-8", errors="ignore") as f:
         reader = csv.DictReader(f)
@@ -45,6 +46,9 @@ def compute_pnl_report(target_date: str | None = None, slippage_pct: float = 0.0
             strat = row.get("strategy", "UNKNOWN")
             action = row.get("action", "BUY").upper()
             sym = row.get("symbol", "")
+            key = (strat, action, sym)
+            if key in seen:
+                continue
             try:
                 lot = int(float(row.get("lot_size", 65)))
                 entry_ltp = float(row.get("entry_ltp", 0.0) or 0.0)
@@ -63,6 +67,7 @@ def compute_pnl_report(target_date: str | None = None, slippage_pct: float = 0.0
             if entry_ltp <= 0 or exit_ltp <= 0:
                 skipped += 1
                 continue
+            seen.add(key)
             buy_val = entry_ltp * lot if action == "BUY" else exit_ltp * lot
             sell_val = exit_ltp * lot if action == "BUY" else entry_ltp * lot
             gross = (exit_ltp - entry_ltp) * lot if action == "BUY" else (entry_ltp - exit_ltp) * lot

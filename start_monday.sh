@@ -8,6 +8,12 @@ command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
 # 2. Load secrets (.env)
 set -a && source .env && set +a
 
+# Option prices before the open are yesterday's: wait for 09:20 IST
+while [ "$(TZ=Asia/Kolkata date +%H%M)" -lt 0920 ]; do
+  echo "[WAIT] market data kosam 09:20 varaku aaguthunna..."
+  sleep 60
+done
+
 # 3. Run Macro Sentinel
 python3 macro_sentinel.py || true
 python3 mtf_sr_engine.py || true

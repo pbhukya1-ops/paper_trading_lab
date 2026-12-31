@@ -212,14 +212,14 @@ if csv_override and os.path.exists(csv_override):
     recent = _load_candles_from_csv(csv_override, interval_label="5m")
 else:
     try:
-        recent = fetch_groww_historical_candles(api=api, groww_symbol="NSE-NIFTY", days=2, interval_label="5m")
+        recent = fetch_groww_historical_candles(api=api, groww_symbol="NSE-NIFTY", days=7, interval_label="5m")
     except GrowwAPIAuthenticationException:
         print("[AUTH] Token expired/invalid on startup. Refreshing via TOTP & updating .env...")
         env = load_env(ENV_PATH)
         token = resolve_groww_token(env=env, env_path=ENV_PATH, force_refresh=True)
         api = GrowwAPI(token)
         try:
-            recent = fetch_groww_historical_candles(api=api, groww_symbol="NSE-NIFTY", days=2, interval_label="5m")
+            recent = fetch_groww_historical_candles(api=api, groww_symbol="NSE-NIFTY", days=7, interval_label="5m")
         except Exception as _exc:
             if os.path.exists(DEFAULT_CSV_PATH):
                 print(f"[WARN] Historical API failed ({_exc}). Falling back to {DEFAULT_CSV_PATH}")

@@ -3,19 +3,13 @@ from zoneinfo import ZoneInfo
 
 IST = ZoneInfo("Asia/Kolkata")
 
-# NSE Trading Holidays (2026 remaining + 2027 major holidays)
-# Note: Update exact lunar/festival dates once NSE publishes official 2027 circular.
+# NSE Trading Holidays (2026 remaining + full 2027 list)
 NSE_HOLIDAYS = {
     # 2026
     "2026-12-25",  # Christmas
-    # 2027 (Fixed & major tentative dates)
-    "2027-01-26",  # Republic Day
-    "2027-03-26",  # Good Friday
-    "2027-04-14",  # Dr. B.R. Ambedkar Jayanti
-    "2027-05-01",  # Maharashtra Day (Saturday)
-    "2027-08-15",  # Independence Day (Sunday)
-    "2027-10-02",  # Mahatma Gandhi Jayanti (Saturday)
-    "2027-12-25",  # Christmas (Saturday)
+    # 2027 weekday holidays, NSE circular NSE/FAOP/78112 dated 22-Dec-2026
+    "2027-01-26", "2027-03-10", "2027-03-22", "2027-03-26", "2027-04-14",
+    "2027-04-15", "2027-04-19", "2027-05-17", "2027-06-16", "2027-10-29",
 }
 
 def is_market_open_day(dt: datetime | None = None) -> tuple[bool, str]:

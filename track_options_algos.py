@@ -7,18 +7,17 @@ import csv
 import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
-import pandas as pd
 
 from strategies.options_algos import (
     build_iron_butterfly,
     build_atm_plus_minus_2_straddle,
     RollingStraddle,
 )
-from options_helper import get_option_ltp
+from market_holidays import is_market_open_day
+from options_helper import get_option_ltp, load_instruments_daily
 from telegram_alerts import send_telegram_alert
 
 IST = ZoneInfo("Asia/Kolkata")
-CACHE_PATH = "logs/instruments_cache.csv"
 OUT_LOG = "logs/options_algos_log.csv"
 
 
@@ -52,8 +51,9 @@ def fetch_live_nifty_spot(groww, fallback: float = 25340.0) -> tuple[float, str]
 
 
 def log_algo_snapshot(default_spot: float = 25340.0) -> None:
-    if not os.path.exists(CACHE_PATH):
-        print(f"[ALGO TRACKER] Missing {CACHE_PATH}")
+    open_day, reason = is_market_open_day()
+    if not open_day:
+        print(f"[ALGO TRACKER] Market closed: {reason}")
         return
 
     groww = _get_groww_client()
@@ -63,7 +63,7 @@ def log_algo_snapshot(default_spot: float = 25340.0) -> None:
         send_telegram_alert(f"⚠️ Options snapshot skipped: no live spot ({spot_src})")
         return
 
-    df = pd.read_csv(CACHE_PATH, low_memory=False)
+    df = load_instruments_daily(groww)  # refreshes a missing or old cache
     now_str = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
     os.makedirs("logs", exist_ok=True)
 

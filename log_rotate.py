@@ -13,7 +13,7 @@ def rotate_logs():
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     rotated = 0
     for f in LOGS_DIR.iterdir():
-        if f.is_file() and f.suffix in (".log", ".csv") and f.stat().st_size >= MAX_BYTES:
+        if f.is_file() and f.name != "instruments_cache.csv" and f.suffix in (".log", ".csv") and f.stat().st_size >= MAX_BYTES:
             dest = ARCHIVE_DIR / f"{f.stem}_{ts}{f.suffix}"
             shutil.move(str(f), str(dest))
             print(f"[ROTATE] Moved {f.name} -> {dest}")

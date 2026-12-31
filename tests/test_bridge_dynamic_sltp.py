@@ -42,9 +42,9 @@ def test_dynamic_sltp_buy_override():
     bridge.prev_candle = {"timestamp": "2026-12-30T09:55:00", "open": 24000, "high": 24010, "low": 23990, "close": 24005, "symbol": "NSE-NIFTY"}
     candle = {"timestamp": "2026-12-30T10:00:00", "open": 24012, "high": 24025, "low": 24000, "close": 24020, "symbol": "NSE-NIFTY"}
     bridge.handle_candle(candle, signal_side="BUY", sl_offset=30.0, tp_offset=60.0)
-    assert bridge.active_entry == 24012.0
-    assert bridge.active_sl == 23982.0
-    assert bridge.active_tp == 24072.0
+    assert bridge.active_entry == 24020.0
+    assert bridge.active_sl == 23990.0
+    assert bridge.active_tp == 24080.0
     tg = getattr(eng.current_position, "target_geometry", None)
     if isinstance(tg, dict):
         if "stop_offset" in tg:
@@ -63,9 +63,9 @@ def test_dynamic_sltp_sell_override():
     bridge.prev_candle = {"timestamp": "2026-12-30T09:55:00", "open": 24000, "high": 24010, "low": 23990, "close": 23995, "symbol": "NSE-NIFTY"}
     candle = {"timestamp": "2026-12-30T10:00:00", "open": 23988, "high": 24000, "low": 23975, "close": 23980, "symbol": "NSE-NIFTY"}
     bridge.handle_candle(candle, signal_side="SELL", sl_offset=30.0, tp_offset=60.0)
-    assert bridge.active_entry == 23988.0
-    assert bridge.active_sl == 24018.0
-    assert bridge.active_tp == 23928.0
+    assert bridge.active_entry == 23980.0
+    assert bridge.active_sl == 24010.0
+    assert bridge.active_tp == 23920.0
 
 
 def test_dynamic_sltp_none_fallback_to_defaults():
@@ -73,8 +73,8 @@ def test_dynamic_sltp_none_fallback_to_defaults():
     bridge.prev_candle = {"timestamp": "2026-12-30T09:55:00", "open": 24000, "high": 24010, "low": 23990, "close": 24005, "symbol": "NSE-NIFTY"}
     candle = {"timestamp": "2026-12-30T10:00:00", "open": 24012, "high": 24025, "low": 24000, "close": 24020, "symbol": "NSE-NIFTY"}
     bridge.handle_candle(candle, signal_side="BUY")
-    assert bridge.active_sl == 23992.0
-    assert bridge.active_tp == 24042.0
+    assert bridge.active_sl == 24000.0
+    assert bridge.active_tp == 24050.0
 
 
 def test_dynamic_sltp_invalid_values_fallback():
@@ -82,5 +82,5 @@ def test_dynamic_sltp_invalid_values_fallback():
     bridge.prev_candle = {"timestamp": "2026-12-30T09:55:00", "open": 24000, "high": 24010, "low": 23990, "close": 24005, "symbol": "NSE-NIFTY"}
     candle = {"timestamp": "2026-12-30T10:00:00", "open": 24012, "high": 24025, "low": 24000, "close": 24020, "symbol": "NSE-NIFTY"}
     bridge.handle_candle(candle, signal_side="BUY", sl_offset=0.0, tp_offset=-10.0)
-    assert bridge.active_sl == 23992.0
-    assert bridge.active_tp == 24042.0
+    assert bridge.active_sl == 24000.0
+    assert bridge.active_tp == 24050.0

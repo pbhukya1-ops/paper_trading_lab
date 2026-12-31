@@ -48,6 +48,7 @@ class GrowwMarketFeed(BaseBrokerFeed):
         raise NotImplementedError("Wire Groww SDK tick/candle callback here.")
 
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from typing import Any, Dict, List, Optional
 from growwapi import GrowwAPI
 
@@ -86,7 +87,17 @@ def fetch_groww_historical_candles(
         candle_interval=candle_interval or api.CANDLE_INTERVAL_MIN_5,
     )
     raw_candles = resp.get("candles", []) if isinstance(resp, dict) else []
-    return [parse_groww_candle(r, groww_symbol, interval_label) for r in raw_candles]
+    candles = [parse_groww_candle(r, groww_symbol, interval_label) for r in raw_candles]
+    return closed_candles_only(candles, interval_label)
+
+
+def closed_candles_only(candles, interval_label: str = "5m", now: Optional[datetime] = None):
+    """Drop the still-forming candle (timestamp = candle start time, IST)."""
+    if not (interval_label.endswith("m") and interval_label[:-1].isdigit()):
+        return candles
+    width = timedelta(minutes=int(interval_label[:-1]))
+    now = now or datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
+    return [c for c in candles if c["timestamp"].replace(tzinfo=None) + width <= now]
 
 import time
 from datetime import time as dt_time
@@ -112,8 +123,10 @@ def poll_live_candles(
     only_market_hours: bool = True,
     max_cycles: Optional[int] = None,
     seed_latest: bool = True,
+    after_ts: Optional[datetime] = None,
+    stop_after: Optional[dt_time] = None,
 ) -> Optional[Dict[str, Any]]:
-    last_seen_ts: Optional[datetime] = None
+    last_seen_ts: Optional[datetime] = after_ts
     last_candle: Optional[Dict[str, Any]] = None
     cycle = 0
 
@@ -137,6 +150,10 @@ def poll_live_candles(
     while max_cycles is None or cycle < max_cycles:
         cycle += 1
         now = datetime.now()
+
+        if stop_after is not None and now.time() >= stop_after:
+            print(f"[{now.strftime('%H:%M:%S')}] Market closed for the day. Stopping poller.")
+            break
 
         if only_market_hours and not is_indian_market_open(now):
             print(f"[{now.strftime('%H:%M:%S')}] Market closed. Waiting {poll_interval_sec}s...")
@@ -166,6 +183,8 @@ def poll_live_candles(
                 print(f"[{now.strftime('%H:%M:%S')}] Cycle {cycle}: no new candle (last_ts={last_seen_ts})")
         except Exception as exc:
             print(f"[{now.strftime('%H:%M:%S')}] Poll error (retrying): {type(exc).__name__}: {exc}")
+            if "RateLimit" in type(exc).__name__:
+                time.sleep(30)
 
         if max_cycles is not None and cycle >= max_cycles:
             break

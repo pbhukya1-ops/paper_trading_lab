@@ -34,6 +34,7 @@ def compute_pnl_report(target_date: str | None = None, slippage_pct: float = 0.0
     groww = _get_groww_client()
     rg = RiskGuard()
     strategy_stats: dict[str, dict] = {}
+    skipped = 0
 
     with open(OUT_LOG, "r", encoding="utf-8", errors="ignore") as f:
         reader = csv.DictReader(f)
@@ -50,7 +51,7 @@ def compute_pnl_report(target_date: str | None = None, slippage_pct: float = 0.0
             except ValueError:
                 continue
 
-            exit_ltp = entry_ltp
+            exit_ltp = 0.0
             if groww is not None and sym:
                 try:
                     live = get_option_ltp(groww, sym)
@@ -60,6 +61,7 @@ def compute_pnl_report(target_date: str | None = None, slippage_pct: float = 0.0
                     pass
 
             if entry_ltp <= 0 or exit_ltp <= 0:
+                skipped += 1
                 continue
             buy_val = entry_ltp * lot if action == "BUY" else exit_ltp * lot
             sell_val = exit_ltp * lot if action == "BUY" else entry_ltp * lot
@@ -76,7 +78,7 @@ def compute_pnl_report(target_date: str | None = None, slippage_pct: float = 0.0
             st["net"] += net
 
     if not strategy_stats:
-        return f"📊 Algos PnL ({today})\nNo legs logged for today."
+        return f"📊 Algos PnL ({today})\nNo priced legs for today (skipped {skipped}: LTP missing)."
 
     lines = [f"📊 Options Algos Net PnL ({today})"]
     for strat, st in strategy_stats.items():
@@ -85,6 +87,8 @@ def compute_pnl_report(target_date: str | None = None, slippage_pct: float = 0.0
             f"  Gross: ₹{st['gross']:.2f} | Slippage: ₹{st['slippage']:.2f} | Charges: ₹{st['charges']:.2f}\n"
             f"  Net PnL: ₹{st['net']:.2f}"
         )
+    if skipped:
+        lines.append(f"\n⚠️ {skipped} legs skipped (LTP missing), totals are incomplete.")
     return "\n".join(lines)
 
 

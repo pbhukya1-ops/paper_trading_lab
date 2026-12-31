@@ -95,6 +95,8 @@ def get_option_ltp(groww, opt_info: dict) -> float | None:
     """
     సెలెక్ట్ చేసిన ATM option యొక్క లైవ్ LTP ను పొందుతుంది.
     """
+    if isinstance(opt_info, str):
+        opt_info = {"exchange": "NSE", "segment": "FNO", "trading_symbol": opt_info}
     symbol_key = f"{opt_info['exchange']}_{opt_info['trading_symbol']}"
     resp = groww.get_ltp(
         exchange_trading_symbols=symbol_key,

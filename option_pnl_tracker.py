@@ -46,8 +46,8 @@ def default_cost_model() -> CostModel:
     return CostModel(CostConfig(
         slippage_points=_env_float("OPTION_SLIPPAGE_PTS", 1.5),
         brokerage_per_order=_env_float("OPT_BROKERAGE_PER_ORDER", b.brokerage_per_order),
-        stt_sell_pct=_env_float("OPT_STT_SELL_PCT", b.stt_sell_pct),
-        exchange_txn_pct=_env_float("OPT_EXCHANGE_TXN_PCT", b.exchange_txn_pct),
+        stt_sell_pct=_env_float("OPT_STT_SELL_PCT", 0.0015),
+        exchange_txn_pct=_env_float("OPT_EXCHANGE_TXN_PCT", 0.0003553),
         sebi_pct=_env_float("OPT_SEBI_PCT", b.sebi_pct),
         stamp_duty_buy_pct=_env_float("OPT_STAMP_DUTY_BUY_PCT", b.stamp_duty_buy_pct),
         gst_pct=_env_float("OPT_GST_PCT", b.gst_pct),

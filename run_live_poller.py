@@ -115,6 +115,9 @@ import os
 import pathlib
 import sys
 import time
+from datetime import time as dt_time
+
+import pandas as pd
 
 sys.path.insert(0, "/data/data/com.termux/files/home/paper_trading_lab")
 
@@ -255,12 +258,16 @@ bridge = TunedPaperBridge(
     entry_end=entry_end,
 )
 bridge.prev_candle = recent[-1]
+bridge.recent_candles = list(recent[-200:])  # filters need history from the first candle
 bridge.max_consec_losses = int(os.getenv("MAX_CONSEC_LOSSES", "2"))
 bridge.sl_cooldown_minutes = int(os.getenv("SL_COOLDOWN_MINUTES", "15"))
 print(f"[QUALITY] MTF_MODE={_MTF_MODE} | csl={bridge.max_consec_losses} | sl_cd={bridge.sl_cooldown_minutes}m | macro={_macro_info['regime']} x{_macro_info['size_multiplier']} | lots={_base_lot_size}->{lot_size} | strat_sltp={int(_USE_STRATEGY_SLTP)}")
 
 last_c = None
 current_token = token
+_history = list(recent)  # one history for the whole session
+_EXTRA_ALERTS = os.getenv("EXTRA_ALERTS", "0") == "1"
+_poll_sec = max(5, int(os.getenv("POLL_INTERVAL_SEC", "15")))
 
 try:
     if live_mode:
@@ -281,9 +288,12 @@ try:
                 api = GrowwAPI(current_token)
                 print("[AUTH] Reloaded updated GROWW_ACCESS_TOKEN from .env")
             try:
-                _history = list(recent) if 'recent' in locals() and isinstance(recent, (list, tuple)) else []
                 def _on_candle_with_strategy(candle):
+                    global last_c
+                    last_c = candle
+                    _stale_monitor.mark_candle()
                     _history.append(candle)
+                    df = pd.DataFrame(_history[-300:]) if _EXTRA_ALERTS else None
                     if len(_history) >= 6:
                         _sig = active_strategy.evaluate(_history[-120:])
                         _mtf_snap = _get_mtf_snapshot(_history[-300:])
@@ -382,25 +392,23 @@ try:
                     _sig_side = _raw_action.strip().upper() if isinstance(_raw_action, str) and _raw_action.strip().upper() in ("BUY", "SELL") else None
                     _has_pos = any((_v is not None and not callable(_v)) for _v in (getattr(engine, _a, None) for _a in ("current_position", "position"))) or (getattr(bridge, "active_entry", None) is not None)
                     if _sig_side is None:
-                        if _has_pos:
-                            return bridge.handle_candle(candle, signal_side=None)
-                        return None
+                        return bridge.handle_candle(candle, signal_side=None)
                     if not _has_pos:
                         _mtf_ok, _mtf_reason = _check_mtf_gate(_sig_side, _mtf_snap, mode=_MTF_MODE, strategy_name=active_strategy.name)
                         if not _mtf_ok:
                             print(f"[MTF BLOCK] {_mtf_reason} | {_mtf_15m}")
-                            return None
+                            return bridge.handle_candle(candle, signal_side=None)
                     if not _has_pos:
                         _can_ok, _can_reason = _RISK_GUARD.can_trade()
                         if not _can_ok:
                             print(f"[RISK BLOCK] {_can_reason}")
                             _tg_alert(f"⚠️ paper_trading_lab BLOCKED: {_can_reason}")
-                            return None
+                            return bridge.handle_candle(candle, signal_side=None)
                     _log_option_signal(api, candle, _sig_side)
                     _sig_sl = getattr(_sig, "sl_points", None) if (_USE_STRATEGY_SLTP and "_sig" in locals()) else None
                     _sig_tp = getattr(_sig, "tp_points", None) if (_USE_STRATEGY_SLTP and "_sig" in locals()) else None
                     return bridge.handle_candle(candle, signal_side=_sig_side, sl_offset=_sig_sl, tp_offset=_sig_tp)
-                last_c = poll_live_candles(
+                poll_live_candles(
                     api=api,
                     on_candle=_on_candle_with_strategy,
                     groww_symbol="NSE-NIFTY",
@@ -409,7 +417,8 @@ try:
                     lookback_days=2,
                     only_market_hours=True,
                     max_cycles=max_poll_cycles,
-                    seed_latest=first_cycle,
+                    seed_latest=False,
+                    after_ts=_history[-1]["timestamp"],  # never replay old candles
                 )
                 first_cycle = False
                 time.sleep(30)
@@ -427,9 +436,11 @@ try:
                     print(f"[AUTH] Auto-refresh failed ({exc}). Waiting 30s...")
                     time.sleep(30)
     else:
-        _history = list(recent) if 'recent' in locals() and isinstance(recent, (list, tuple)) else []
         def _on_candle_with_strategy(candle):
+            global last_c
+            last_c = candle
             _history.append(candle)
+            df = pd.DataFrame(_history[-300:]) if _EXTRA_ALERTS else None
             if len(_history) >= 6:
                 _sig = active_strategy.evaluate(_history[-120:])
                 _mtf_snap = _get_mtf_snapshot(_history[-300:])
@@ -527,30 +538,29 @@ try:
             _sig_side = _raw_action.strip().upper() if isinstance(_raw_action, str) and _raw_action.strip().upper() in ("BUY", "SELL") else None
             _has_pos = any((_v is not None and not callable(_v)) for _v in (getattr(engine, _a, None) for _a in ("current_position", "position"))) or (getattr(bridge, "active_entry", None) is not None)
             if _sig_side is None:
-                if _has_pos:
-                    return bridge.handle_candle(candle, signal_side=None)
-                return None
+                return bridge.handle_candle(candle, signal_side=None)
             if not _has_pos:
                 _mtf_ok, _mtf_reason = _check_mtf_gate(_sig_side, _mtf_snap, mode=_MTF_MODE, strategy_name=active_strategy.name)
                 if not _mtf_ok:
                     print(f"[MTF BLOCK] {_mtf_reason} | {_mtf_15m}")
-                    return None
+                    return bridge.handle_candle(candle, signal_side=None)
             if not _has_pos:
                 _can_ok, _can_reason = _RISK_GUARD.can_trade()
                 if not _can_ok:
                     print(f"[RISK BLOCK] {_can_reason}")
                     _tg_alert(f"⚠️ paper_trading_lab BLOCKED: {_can_reason}")
-                    return None
+                    return bridge.handle_candle(candle, signal_side=None)
             _log_option_signal(api, candle, _sig_side)
             _sig_sl = getattr(_sig, "sl_points", None) if (_USE_STRATEGY_SLTP and "_sig" in locals()) else None
             _sig_tp = getattr(_sig, "tp_points", None) if (_USE_STRATEGY_SLTP and "_sig" in locals()) else None
             return bridge.handle_candle(candle, signal_side=_sig_side, sl_offset=_sig_sl, tp_offset=_sig_tp)
-        last_c = poll_live_candles(
+        poll_live_candles(
             api=api,
             on_candle=_on_candle_with_strategy,
             groww_symbol="NSE-NIFTY",
             interval_label="5m",
-            poll_interval_sec=3,
+            poll_interval_sec=_poll_sec,
+            stop_after=dt_time(15, 32),
             lookback_days=2,
             only_market_hours=False,
             max_cycles=max_poll_cycles,
@@ -573,7 +583,8 @@ finally:
             day_pnl = sum(float(getattr(t, "realized_pnl", 0.0) or 0.0) for t in engine._trade_history)
         else:
             day_pnl = 0.0
-        unrealized_pnl = float(last_c.get("close", 0.0) - (getattr(bridge, "active_entry", 0.0) or 0.0))
+        _dir = -1.0 if getattr(bridge, "active_side", "BUY") == "SELL" else 1.0
+        unrealized_pnl = _dir * float(last_c.get("close", 0.0) - (getattr(bridge, "active_entry", 0.0) or 0.0))
         decision = evaluate_eod_carry(
             trade_date=trade_date,
             open_lots=open_lots,

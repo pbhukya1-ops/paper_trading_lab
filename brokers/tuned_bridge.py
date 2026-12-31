@@ -416,10 +416,13 @@ class TunedPaperBridge:
             _pos_side = getattr(self, "active_side", "BUY")
             _sl_hit = (high >= self.active_sl) if _pos_side == "SELL" else (low <= self.active_sl)
             if _sl_hit:
-                closed = self.engine.close_position(exit_price=self.active_sl, exit_time=ts)
+                # gap past the stop fills at the open, not at the stop price
+                _open = float(candle.get("open", self.active_sl))
+                _fill = max(self.active_sl, _open) if _pos_side == "SELL" else min(self.active_sl, _open)
+                closed = self.engine.close_position(exit_price=_fill, exit_time=ts)
                 pnl = getattr(closed, "realized_pnl", None)
                 self._record_day_pnl(pnl)
-                print(f"[{ts}] SL_HIT exit={self.active_sl:.2f} pnl={pnl}")
+                print(f"[{ts}] SL_HIT exit={_fill:.2f} pnl={pnl}")
                 if self.logger is not None:
                     self.logger.log_event(
                         event="SL_HIT",
@@ -427,7 +430,7 @@ class TunedPaperBridge:
                         side=_pos_side,
                         qty=self.active_qty,
                         entry_price=self.active_entry,
-                        exit_price=self.active_sl,
+                        exit_price=_fill,
                         sl=self.active_sl,
                         tp=self.active_tp,
                         pnl=pnl,
@@ -478,11 +481,12 @@ class TunedPaperBridge:
             if _side == "SELL":
                 trigger_level = float(self.prev_candle["low"])
                 _triggered = low <= trigger_level
-                entry_price = min(trigger_level, float(candle["open"]))
+                # signal is known only after this candle closes -> fill at close
+                entry_price = float(candle["close"])
             else:
                 trigger_level = float(self.prev_candle["high"])
                 _triggered = high >= trigger_level
-                entry_price = max(trigger_level, float(candle["open"]))
+                entry_price = float(candle["close"])
             if _triggered:
                 qty = calc_lot_qty(
                     capital=self._get_capital(),

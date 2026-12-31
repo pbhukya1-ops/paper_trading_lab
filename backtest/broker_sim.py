@@ -59,12 +59,12 @@ class BrokerSimulator:
 
         if pos.direction == Direction.LONG:
             if pos.stop_loss is not None and bar.low <= pos.stop_loss:
-                exit_price, exit_reason = pos.stop_loss, "STOP_LOSS"
+                exit_price, exit_reason = min(pos.stop_loss, bar.open), "STOP_LOSS"
             elif pos.target is not None and bar.high >= pos.target:
                 exit_price, exit_reason = pos.target, "TARGET"
         else:
             if pos.stop_loss is not None and bar.high >= pos.stop_loss:
-                exit_price, exit_reason = pos.stop_loss, "STOP_LOSS"
+                exit_price, exit_reason = max(pos.stop_loss, bar.open), "STOP_LOSS"
             elif pos.target is not None and bar.low <= pos.target:
                 exit_price, exit_reason = pos.target, "TARGET"
 

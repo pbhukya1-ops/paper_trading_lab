@@ -175,14 +175,17 @@ def main() -> None:
                 exit_px, reason = None, None
                 if pos["side"] == "BUY":
                     if lo <= pos["sl"]:
-                        exit_px, reason = pos["sl"], "SL_HIT"
+                        exit_px, reason = min(pos["sl"], float(c.get("open", pos["sl"]))), "SL_HIT"
                     elif hi >= pos["tp"]:
                         exit_px, reason = pos["tp"], "TP_HIT"
                 else:
                     if hi >= pos["sl"]:
-                        exit_px, reason = pos["sl"], "SL_HIT"
+                        exit_px, reason = max(pos["sl"], float(c.get("open", pos["sl"]))), "SL_HIT"
                     elif lo <= pos["tp"]:
                         exit_px, reason = pos["tp"], "TP_HIT"
+
+                if exit_px is None and hhmm >= "15:10":
+                    exit_px, reason = px, "EXIT_CLOSE"
 
                 if exit_px is not None:
                     pnl = (exit_px - pos["entry"]) if pos["side"] == "BUY" else (pos["entry"] - exit_px)

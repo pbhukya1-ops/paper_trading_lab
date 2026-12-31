@@ -58,6 +58,10 @@ def log_algo_snapshot(default_spot: float = 25340.0) -> None:
 
     groww = _get_groww_client()
     spot_price, spot_src = fetch_live_nifty_spot(groww, fallback=default_spot)
+    if spot_src != "live":
+        print(f"[ALGO TRACKER] No live spot ({spot_src}); snapshot not logged.")
+        send_telegram_alert(f"⚠️ Options snapshot skipped: no live spot ({spot_src})")
+        return
 
     df = pd.read_csv(CACHE_PATH, low_memory=False)
     now_str = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
